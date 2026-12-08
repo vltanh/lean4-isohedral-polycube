@@ -18,37 +18,45 @@ noncomputable section
 
 namespace IsohedralPolycube
 
+/-- The three Cartesian coordinate indices. -/
 abbrev Axis := Fin 3
+/-- Euclidean three-space with its usual distance. -/
 abbrev V := EuclideanSpace ℝ Axis
+/-- Integer triples serving as voxel centres or lattice coordinates. -/
 abbrev Z3 := Axis → ℤ
+/-- All bijective Euclidean isometries of three-space, including reflections. -/
 abbrev Rigid := V ≃ᵢ V
 
-/-- Centred at the lattice points; closed cubes may touch on partial faces. -/
+/-- The closed axis-parallel unit cube centred at the integer point c. -/
 def cube (c : Z3) : Set V := {x | ∀ k, |x k - (c k : ℝ)| ≤ 1/2}
 
+/-- The arithmetic mean of the voxel centres. The empty set has mean zero by the field convention for
+division by zero. -/
 def centre (s : Finset Z3) : V := WithLp.toLp 2
   (fun k => (∑ c ∈ s, (c k : ℝ)) / (s.card : ℝ))
 
+/-- The union of the closed unit voxels translated by the negative of their common centroid. -/
 def shape (s : Finset Z3) : Set V := {x | ∃ c ∈ s, x + centre s ∈ cube c}
 
-/-- One can move any base tile to the given placement of P, conjugating the whole
-symmetry group. Transitivity from this base point is equivalent to pairwise
-transitivity by composing a symmetry with the inverse of another. -/
+/-- There is a covering family with pairwise disjoint interiors and distinguished tile P. For every
+tile, a Euclidean symmetry permutes the whole family and sends P to that tile. -/
 def HasIsohedralTiling (P : Set V) : Prop :=
   ∃ (I : Type) (T : I → Set V) (base : I), T base = P ∧
     (∀ x, ∃ i, x ∈ T i) ∧
     (∀ i j, i ≠ j → Disjoint (interior (T i)) (interior (T j))) ∧
     ∀ i, ∃ (g : Rigid) (σ : Equiv.Perm I), σ base = i ∧ ∀ j, g '' T j = T (σ j)
 
-/-- Addition of a vector as a bijective Euclidean isometry. -/
+/-- The isometry sending each point x to x + v. -/
 def slide (v : V) : Rigid := IsometryEquiv.addRight v
 
+/-- The image of a point set under translation by v. -/
 def translate (v : V) (T : Set V) : Set V := slide v '' T
 
+/-- View an integer triple as a real Euclidean vector with the same coordinates. -/
 def zvec (z : Z3) : V := WithLp.toLp 2 (fun k => (z k : ℝ))
 
-/-- Lattice coordinates and rigid placements. The normalization bound is stated
-for all real vectors. In the real formula it is a norm bound on the inverse matrix. -/
+/-- An invertible real lattice basis and q rigid placements of the prototile, one of which is
+distinguished and equal to the identity. -/
 structure Frame (q : ℕ) where
   basis : V ≃ₗ[ℝ] V
   move : Fin q → Rigid
@@ -58,26 +66,31 @@ structure Frame (q : ℕ) where
 namespace Frame
 variable {q : ℕ} (F : Frame q)
 
+/-- The real translation vector with lattice-basis coordinates z. -/
 def shift (z : Z3) := F.basis (zvec z)
 
+/-- The half-open fundamental parallelepiped consisting of points whose coordinates in the supplied
+basis belong to [0,1). -/
 def cell : Set V := {x | ∀ k, 0 ≤ (F.basis.symm x) k ∧ (F.basis.symm x) k < 1}
 
+/-- The image of the prototile under the i-th representative isometry. -/
 def rep (P : Set V) (i : Fin q) := F.move i '' P
 
+/-- The prescribed tile obtained by applying a representative isometry and then translating by the
+given lattice vector. -/
 def tile (P : Set V) (j : Fin q × Z3) := translate (F.shift j.2) (F.rep P j.1)
 
-/-- Explicit conditions ensuring that only a polynomial-size box of lattice
-coordinates can contribute. Using 30 on sup coordinates follows from the
-Frobenius bound 10 for the inverse basis. -/
+/-- Coordinate bounds of 2002n on the representatives and 2000n on the cell, together with a factor-30
+bound on integer coordinates in terms of the largest physical shift coordinate. -/
 structure Bounds (P : Set V) (n : ℕ) : Prop where
   rep_bound : ∀ i x, x ∈ F.rep P i → ∀ k, |x k| ≤ 2002 * (n : ℝ)
   cell_bound : ∀ x ∈ F.cell, ∀ k, |x k| ≤ 2000 * (n : ℝ)
   inverse_bound : ∀ z : Z3, ∀ r : ℝ, (∀ k, |F.shift z k| ≤ r) →
     ∀ k, |(z k : ℝ)| ≤ 30*r
 
-/-- The frame's finite coset multiplication table. Equality of representative
-sets allows a stabilizer of the polycube and is strictly weaker than equality
-of the representative isometries. -/
+/-- Each representative motion permutes representative indices and acts by an additive automorphism on
+lattice shifts. An integer correction identifies each moved representative set with the translated
+target. The base representative maps to the chosen one with zero correction. -/
 structure ActionTable (P : Set V) where
   perm : Fin q → Equiv.Perm (Fin q)
   linear : Fin q → Z3 ≃+ Z3
@@ -92,29 +105,31 @@ end Frame
 
 namespace Search
 
+/-- All integers from −m through m in increasing order. -/
 def boundedIntegers (m : ℕ) : List ℤ :=
   (List.range (2*m+1)).map fun j => (j : ℤ)-(m : ℤ)
 
-/-- Explicit cartesian cube of integer offsets. -/
+/-- The Cartesian product of three copies of the integer interval [−m,m], enumerated as a list of
+triples. -/
 def shifts (m : ℕ) : List Z3 :=
   (boundedIntegers m).flatMap fun a => (boundedIntegers m).flatMap fun b =>
     (boundedIntegers m).map fun c => ![a,b,c]
 
-/-- The strict test ranges over the union of open constituent cubes. -/
+/-- The union of the strict interiors of the unit voxels after centring the polycube. -/
 def openVoxels (s : Finset Z3) : Set V :=
   {x | ∃ z ∈ s, ∀ k : Axis, |x k + (centre s) k - (z k : ℝ)| < 1/2}
 
 end Search
 
-/-- Packing and coverage for the explicitly enumerated integer offsets.
-The tested Euclidean points still range over their respective sets. -/
+/-- The cell is covered using the explicitly enumerated offsets. Each representative interior is
+disjoint from the interiors of the listed translates, with only its identical index excluded. -/
 def Frame.IndexedChecks {q : ℕ} (F : Frame q) (P : Set V) (n : ℕ) : Prop :=
   (∀ y ∈ F.cell, ∃ i, ∃ z ∈ Search.shifts (200000 * n), y ∈ F.tile P (i, z)) ∧
   (∀ i j, ∀ z ∈ Search.shifts (200000 * n), (i ≠ j ∨ z ≠ 0) →
     Disjoint (interior (F.rep P i)) (interior (F.tile P (j, z))))
 
-/-- Under explicit coordinate bounds, a prescribed lattice orbit tiles space
-exactly when coverage and interior-packing tests pass on the stated shift list. -/
+/-- For a prescribed frame satisfying the coordinate bounds, the enumerated tests are equivalent to
+global coverage and pairwise interior packing. -/
 theorem Frame.indexedChecks_iff_cover_pack {q : ℕ} (F : Frame q) (P : Set V)
     (n : ℕ) (bounds : F.Bounds P n) :
     F.IndexedChecks P n ↔
@@ -122,8 +137,8 @@ theorem Frame.indexedChecks_iff_cover_pack {q : ℕ} (F : Frame q) (P : Set V)
       (∀ t u, t ≠ u → Disjoint (interior (F.tile P t)) (interior (F.tile P u))) := by
   sorry
 
-/-- When representative isometries act on the lattice and on the cosets as
-specified by the action table, the bounded tests yield a tile-transitive tiling. -/
+/-- For a supplied bounded frame with a compatible action on representatives, the enumerated local
+tests yield a tile-transitive tiling. -/
 theorem Frame.indexedChecks_isohedral {q : ℕ} (F : Frame q) (P : Set V)
     (n : ℕ) (bounds : F.Bounds P n) (action : F.ActionTable P)
     (checks : F.IndexedChecks P n) : HasIsohedralTiling P := by
@@ -131,9 +146,8 @@ theorem Frame.indexedChecks_isohedral {q : ℕ} (F : Frame q) (P : Set V)
 
 namespace Search
 
-/-- For two arbitrary rigid placements of centred voxel unions, absence of a common
-point strictly inside constituent voxels is equivalent to disjoint interiors of the
-whole polycubes. The voxel lists may differ. -/
+/-- For arbitrary rigid placements, disjointness of the open constituent voxel unions is equivalent to
+disjointness of the interiors of the two whole polycubes. -/
 theorem rigid_disjoint_openVoxels_iff (s t : Finset Z3) (g h : Rigid) :
     Disjoint (g '' openVoxels s) (h '' openVoxels t) ↔
       Disjoint (interior (g '' shape s)) (interior (h '' shape t)) := by

@@ -19,9 +19,10 @@ classification:
   msc2020: ["52C22", "68U05"]
 sources:
   - title: "Recognizing isohedral polycubes in polynomial time"
-    type: original-proof
-    relationship: other
-    location: "paper/isohedral-polycubes.md, sections 1–3 and the finite-formula section"
+    type: other
+    relationship: formalizes
+    id: "https://github.com/vltanh/lean4-isohedral-polycube/blob/54b59be97bcbb83ef7e415044b599c940aaa8ede/paper/isohedral-polycubes.md"
+    location: "Sections 1–3 and the finite-formula section"
     note: "Companion manuscript with a proposed algorithm for the unrestricted problem and the bounded-frame arguments used here."
   - title: "Some Open Problems in Polyomino Tilings"
     authors: ["Andrew Winslow"]
