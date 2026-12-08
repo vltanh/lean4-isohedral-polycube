@@ -1,6 +1,6 @@
 module
 
-public import IsohedralPolycube.EncodedSize
+public import IsohedralPolycube.PrefixWriter
 public import IsohedralPolycube.TapeComposition
 
 @[expose] public section
@@ -124,13 +124,13 @@ theorem voxelsCode_injective : Function.Injective voxelsCode := by
 the very bit strings used by the machine predicates in Recognition. -/
 def compileVoxelWord (w : Word) : Option Word := do
   let (s,rest) ← readVoxels w
-  if rest.isEmpty then return formulaCode (Search.sentence s) else none
+  if rest.isEmpty then return (PrefixWriter.serialize (Search.sentence s)).2 else none
 
 theorem compileVoxelWord_correct (s : List Z3) :
     compileVoxelWord (voxelsCode s) = some (formulaCode (Search.sentence s)) := by
   have read := readVoxels_prefix s []
   rw [List.append_nil] at read
-  simp [compileVoxelWord, read]
+  simp [compileVoxelWord, read, PrefixWriter.serialize_correct]
 
 /-- The executable word compiler returns an output of polynomial binary size
 on every encoded list. -/
