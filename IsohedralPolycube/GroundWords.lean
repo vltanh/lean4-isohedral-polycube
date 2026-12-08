@@ -126,8 +126,9 @@ theorem plus_good {a b : Fraction} (ha : a.valid) (hb : b.valid) :
     (plus a b).valid ∧ (plus a b).val=a.val+b.val := by
   have da : (value a.den : ℝ)≠0 := by exact_mod_cast (Nat.ne_of_gt ha)
   have db : (value b.den : ℝ)≠0 := by exact_mod_cast (Nat.ne_of_gt hb)
-  refine ⟨Nat.mul_pos ha hb,?_⟩ <;> simp_all only [plus,Fraction.valid,mul_value]
-  simp [plus,Fraction.val,Fraction.num,add_value,mul_value]; field_simp; ring
+  constructor
+  · simpa [plus,Fraction.valid,mul_value] using Nat.mul_pos ha hb
+  · simp [plus,Fraction.val,Fraction.num,add_value,mul_value]; field_simp; ring
 
 theorem times_good {a b : Fraction} (ha : a.valid) (hb : b.valid) :
     (times a b).valid ∧ (times a b).val=a.val*b.val := by

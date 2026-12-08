@@ -68,19 +68,17 @@ private theorem ordinary_fold (xs : List Token) (h : ∀ x∈xs, ordinary x=true
 
 private theorem form_fold (f : Formula) (r : Bool) :
     (form f).foldr next r = if f.depth=0 then r else false := by
-  by_cases z : f.depth=0
-  · rw [if_pos z]; exact ordinary_fold _ (plain_form f z) _
-  · rw [if_neg z]
-    induction f generalizing r with
-    | bot | eq | le => exact (z rfl).elim
-    | ex => rfl
-    | neg a ih => exact ih r z
-    | conj a b ha hb | disj a b ha hb =>
-      simp only [form,List.foldr_cons,List.foldr_append,next]
-      by_cases za : a.depth=0
-      · rw [ordinary_fold _ (plain_form a za)]
-        exact hb r (by change max a.depth b.depth≠0 at z; omega)
-      · exact ha _ za
+  induction f generalizing r with
+  | bot => rfl
+  | eq a b =>
+    simpa [Formula.depth] using ordinary_fold _ (plain_form (.eq a b) rfl) r
+  | le a b =>
+    simpa [Formula.depth] using ordinary_fold _ (plain_form (.le a b) rfl) r
+  | ex i a ih => simp [form,Formula.depth,next]
+  | neg a ih => simpa [form,next,Formula.depth] using ih r
+  | conj a b ha hb | disj a b ha hb =>
+    simp only [form,List.foldr_cons,List.foldr_append,next,ha,hb,Formula.depth]
+    by_cases za : a.depth=0 <;> by_cases zb : b.depth=0 <;> simp_all
 
 private def lit (t : Token) := encode (frame (Chunk.literal t).payload)
 

@@ -23,8 +23,9 @@ private theorem integer_vars (i j : ℕ) (a : Term) : (atInteger i j a).maxVar�
 private theorem member_vars (f : Formula) (t : Term) (ht : t∈terms f) : t.maxVar≤f.maxVar := by
   induction f with
   | bot => simp [terms] at ht
-  | eq a b | le a b => obtain rfl : t=sub a b := by simpa [terms] using ht
-                        simp [sub,Term.maxVar,Formula.maxVar]
+  | eq a b | le a b =>
+    obtain rfl : t=sub a b := by simpa [terms] using ht
+    simp [sub,Term.maxVar,Formula.maxVar]
   | neg a ih => exact ih ht
   | ex i a ih => exact (ih ht).trans (le_max_right _ _)
   | conj a b ha hb | disj a b ha hb =>

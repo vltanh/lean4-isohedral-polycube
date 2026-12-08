@@ -20,8 +20,10 @@ inductive State | run | second (high : Bool) | width (field : Field) | payload (
 private def sat (n : ℕ) : Fin 598 := ⟨min n 597,by omega⟩
 private def idx (v : Fin 598) : Option (Fin 597) := index v.val
 private theorem idx_sat (n : ℕ) : idx (sat n)=index n := by
-  unfold idx sat index
-  split_ifs <;> first | rfl | congr 2 <;> omega | omega
+  by_cases h : n<597
+  · simp [idx,index,sat,Nat.min_eq_left (Nat.le_of_lt h),h]
+  · have lo : 597≤n := by omega
+    simp [idx,index,sat,Nat.min_eq_right lo,h]
 
 private def reverseGlyph : Cell → Word
   | .output t => (glyph t).reverse
@@ -99,11 +101,14 @@ private theorem instruction (q pc : State) (src : Word) (jobs : List Job) (n : �
     (h : table q (fun k => ((cfg q src jobs n out).stack k).head?)=step pc r p push d u add) :
     next table (cfg q src jobs n out)=.inl (cfg pc (if r then src.tail else src)
       (push++(if p then jobs.tail else jobs)) ((if d then n-1 else n)+(if u then 1 else 0)) (add++out)) := by
-  change (match table q _ with | .stop w => _ | .dump a g => _ | .move z e => _)=_
+  unfold next
   rw [h]; dsimp only [step]
   congr 2; funext k
-  cases k <;> cases r <;> cases p <;> cases d <;> cases u <;> cases n <;>
-    simp [cfg,Edit.apply,List.replicate_succ,List.map_append,List.tail_map]
+  cases k with
+  | input => cases r <;> simp [cfg,Edit.apply,List.map_tail]
+  | work => cases p <;> simp [cfg,Edit.apply,List.map_append,List.map_tail]
+  | ticks => cases d <;> cases u <;> cases n <;> simp [cfg,Edit.apply,List.replicate_succ]
+  | output => simp [cfg,Edit.apply,List.map_append]
 
 private abbrev Run := Moves table
 
@@ -127,8 +132,9 @@ private theorem tick_run (f : Field) (m n : ℕ) (src jobs out) :
     have first := instruction (.width f) (.width f) (true::tail) jobs n out true false [] false true
       (emit f true) (by rfl)
     have rest := ih (n+1) (emit f true++out)
-    simpa [tail,copied,List.replicate_succ,List.reverse_append,List.flatMap_cons,List.append_assoc,
-      Nat.add_assoc,Nat.add_comm,Nat.add_left_comm,emit] using Moves.step (by simpa using first) rest
+    have result := Moves.step (by simpa using first) rest
+    cases f <;> simpa [tail,copied,List.replicate_succ,List.reverse_append,List.flatMap_cons,List.append_assoc,
+      Nat.add_assoc,Nat.add_comm,Nat.add_left_comm,emit] using result
 
 private theorem payload_run (f : Field) (ds src : Word) (jobs : List Job) (out : List (Option Token)) (a p : ℕ) :
     ∃ z,Run ds.length (cfg (.payload f (sat a) (sat p)) (ds++src) jobs ds.length out)
@@ -357,7 +363,7 @@ private theorem reverse_flatMap {A B} (l : List A) (g : A→List B) :
   | nil => rfl
   | cons a l ih => simp [List.flatMap_append,List.reverse_append,ih]
 
-private theorem halt (f : Formula) (x := BlockLoops.frame (source f)) :
+private theorem halt (x : List (Option Token)) :
     next table (cfg .run [] [] 0 x.reverse)=.inr (encode x).reverse := by
   simpa [next,table,cfg,reverseGlyph,encode,List.flatMap_map,Function.comp_def] using
     congrArg (Sum.inr (α:=Config State Bank Cell)) (reverse_flatMap x (glyph (A:=Option Token)))
@@ -368,10 +374,10 @@ theorem source_writer : PolynomialWriter formulaCode (fun f => encode (BlockLoop
   classical
   let output := fun f => encode (BlockLoops.frame (source f))
   have parse : PolynomialWriter (fun f => code banks (start f)) (fun f => (output f).reverse) := by
-    apply compile_poly banks (by intro r; cases r <;> simp [banks]) (by decide) table 30 1 start
+    apply compile_poly banks (by intro r; cases r <;> simp [banks]) table 30 1 start
     intro f
     obtain ⟨k,hk,tr⟩ := form_run f [] [] [some .zero,some .pad,none]
-    refine ⟨k,cfg .run [] [] 0 (BlockLoops.frame (source f)).reverse,?_,?_,halt f⟩
+    refine ⟨k,cfg .run [] [] 0 (BlockLoops.frame (source f)).reverse,?_,?_,halt (BlockLoops.frame (source f))⟩
     · simp [banks,raw,start,cfg,block] at *
       omega
     · simpa [start,source,BlockLoops.frame,stored,List.reverse_cons,List.append_assoc] using tr

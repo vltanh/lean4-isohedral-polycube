@@ -80,7 +80,8 @@ private theorem below_queries (p : ℝ[X]) (x : ℝ) :
     · have h1 := sub_pos.mpr h
       have h2 := sq_pos_of_ne_zero h1.ne'
       simp [sgn,h.not_gt,h1.not_lt,h1.ne',h2.not_lt,h2.ne']
-  rw [tarskiQuery,tarskiQuery,← Finset.sum_sub_distrib]
+  simp only [tarskiQuery]
+  rw [← Finset.sum_sub_distrib]
   simp only [eval_pow,eval_sub,eval_X,eval_C,point]
   rw [← Finset.sum_filter]
   simp [below,nsmul_eq_mul,mul_comm]
@@ -150,11 +151,14 @@ theorem model_poly (d lane : ℕ) : Poly (model d lane) := by
     | insert j s hj ih =>
       have f := poly_mul (poly_C (scalar_rat (((i:ℚ)-j)⁻¹))) (poly_sub poly_X (poly_C (scalar_rat j)))
       simpa [Finset.prod_insert,hj,Lagrange.basisDivisor] using poly_mul f ih
-  exact poly_sum _ (fun i => poly_mul (poly_C (scalar_var _)) (prod _ i))
+  simpa only [model,Lagrange.interpolate_apply,Lagrange.basis] using
+    poly_sum (Finset.range (d+1)) (fun i => poly_mul
+      (poly_C (scalar_var (2+lane*(d+1)+i))) (prod ((Finset.range (d+1)).erase i) i))
 
 theorem model_indep (d lane slot : ℕ) (hs : slot<2) (v : Env) (r : ℝ) :
     model d lane (Function.update v slot r)=model d lane v := by
-  apply Lagrange.interpolate_eq_of_values_eq_on
+  unfold model
+  apply Lagrange.interpolate_eq_of_values_eq_on _ _
   intro i _
   exact Function.update_of_ne (by omega) _ _
 
@@ -177,10 +181,10 @@ theorem fixed_template (d a b : ℕ) (m : Mode) (eq : Bool) :
       AtomHolds eq ((model d 2 v).eval (m.point (selected (model d 0 v) a) (selected (model d 1 v) b))) := by
   have point : Scalar (fun v : Env => m.point (v 0) (v 1)) := by
     cases m
-    · exact scalar_rat 0
+    · simpa only [Mode.point,Rat.cast_zero] using scalar_rat 0
     · exact scalar_var 0
     · simpa [Mode.point,sub_eq_add_neg] using scalar_add (scalar_var 0) (scalar_rat (-1))
-    · exact scalar_add (scalar_var 0) (scalar_rat 1)
+    · simpa only [Mode.point,Rat.cast_one] using scalar_add (scalar_var 0) (scalar_rat 1)
     · simpa [Mode.point,div_eq_mul_inv] using scalar_mul (scalar_add (scalar_var 0) (scalar_var 1)) (scalar_rat (1/2))
   have eval := scalar_eval (model_poly d 2) point
   have test : Predicate (fun v : Env => AtomHolds eq ((model d 2 v).eval (m.point (v 0) (v 1)))) := by

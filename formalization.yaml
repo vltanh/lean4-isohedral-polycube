@@ -9,8 +9,8 @@ project:
     encode every bounded crystal back into the actual coefficient variables. The
     input lists the voxels of a nonempty face-connected polycube. The formal
     Euclidean statement has no hypothesized crystallographic result. The
-    polynomial-time Turing machine theorem assumes bounded real decision
-    and construction of formula events from parsed voxel records.
+    native compiler constructs a bounded real formula from the voxel list. Fixed
+    Sturm templates and finite tape programs reduce real decision to ground arithmetic.
   authors: ["The-Anh Vu-Le"]
   license: "Apache-2.0"
   responsible_maintainers: ["The-Anh Vu-Le"]
@@ -60,11 +60,10 @@ status:
     The solution includes exact bounded-crystal equivalence, a proper cocompact
     action from arbitrary tilings, a construction of the representative action,
     covolume from periodic coverage and packing, lattice basis reduction, and
-    the exact word compiler with a polynomial output bound and a linear transition
-    bound on serializing the stored syntax tree. Quadratic native tape machines parse the input and serialize formula events. Three affine projections yield a quantifier-free matrix for each existential frame branch. Unrestricted
-    geometric recognition derives qualitative finiteness of the point group. Its
-    polynomial-time bound is conditional on the time-bounded tape writer and bounded real decision. Mechanical checks
-    of the Lean terms are pending.
+    the physical voxel compiler with formula agreement and a polynomial clock.
+    Parametric Sturm queries give real quantifier elimination. Bounded-degree
+    root sampling gives polynomial full-word size at fixed depth. Guarded
+    binary tape programs implement all elimination rounds. Kernel checking is pending.
   sorry_count: 0
   sorry_in_definitions: 0
   axioms: []
@@ -79,8 +78,7 @@ automation:
 fidelity:
   divergences: >-
     The geometric equivalence covers unrestricted real placements and reflections.
-    The Turing result assumes bounded real decision and a polynomial-time writer
-    for the concrete formula. Correctness is a promise on valid voxel lists.
+    The machine theorem uses a promise on valid voxel lists.
     The exposed-face input model remains informal.
 review:
   status: "self-assessed, uncompiled"
@@ -88,6 +86,8 @@ review:
 alignment:
   namespace: "IsohedralPolycube"
   statements:
+    - {source: "Polynomial full-word length after fixed-depth quantifier elimination", lean: "IsohedralPolycube.Search.Projection.RootTemplates.fixed_depth_polynomial_elimination", module: "Solution", status: "uncompiled draft"}
+    - {source: "Physical voxel-to-formula reduction", lean: "IsohedralPolycube.PhysicalCorrectness.recognition_of_bounded_real_decision", module: "Solution", status: "uncompiled draft"}
     - {source: "One integer-polynomial matrix in 594 frame coordinates", lean: "IsohedralPolycube.Search.Projection.integer_feasibility_iff_isohedral", module: "Solution", status: "uncompiled draft"}
     - {source: "Polynomial bit length of the entire pooled matrix", lean: "IsohedralPolycube.Search.Projection.pooledMatrix_encoding_polynomial", module: "Solution", status: "uncompiled draft"}
     - {source: "Existential frame recognition after eliminating local spatial points", lean: "IsohedralPolycube.Search.Projection.existentialSentence_iff_isohedral", module: "Solution", status: "uncompiled draft"}

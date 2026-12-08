@@ -198,7 +198,9 @@ theorem project_bounds (d i : ℕ) (f : Formula) (df : f.degree≤d) :
       (formulaCode (anyF xs (fun s => atSite s i f))).length≤xs.length*(B+16)+1 ∧
       (anyF xs (fun s => atSite s i f)).degree≤nextDegree d ∧ (anyF xs (fun s => atSite s i f)).depth=0 := by
     induction xs with
-    | nil => exact ⟨by decide,Nat.zero_le _,rfl⟩
+    | nil =>
+      change (formulaCode Formula.bot).length≤0*(B+16)+1 ∧ _
+      exact ⟨by rw [Nat.zero_mul,Nat.zero_add]; decide,Nat.zero_le _,rfl⟩
     | cons s xs ih =>
       obtain ⟨a,b,c⟩ := H s (mem s (by simp))
       obtain ⟨l,h,w⟩ := ih (fun t ht => mem t (by simp [ht]))
@@ -216,6 +218,7 @@ theorem project_bounds (d i : ℕ) (f : Formula) (df : f.degree≤d) :
   calc
     _ ≤ (5*(L+1)^2*(d+1)^2)*(40*(cap d)^2*(L+1)^2)+1 := by gcongr
     _ ≤ (256*(d+1)^2*(cap d)^2)*(L+1)^4 := by
+      have cpos : 0<cap d := by have := ge_cap d; omega
       have pos : 1≤(d+1)^2*(cap d)^2*(L+1)^4 := by positivity
       nlinarith only [pos]
 

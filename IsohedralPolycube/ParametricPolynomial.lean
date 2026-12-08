@@ -162,12 +162,15 @@ private theorem reduce_correct (m t : ℕ) (p q : ℝ[X]) (hq : q≠0) (qm : q.n
         have decomp : j=(j-(t-m))+(t-m) := by omega
         rw [coeff_sub,show (monomial (t-m) (p.coeff t / q.coeff m)*q).coeff j =
           (p.coeff t/q.coeff m)*q.coeff (j-(t-m)) by
-            conv_lhs => rw [decomp]; exact coeff_monomial_mul _ _ _ _]
+            calc
+              _ = (monomial (t-m) (p.coeff t/q.coeff m)*q).coeff ((j-(t-m))+(t-m)) :=
+                congrArg (fun h => (monomial (t-m) (p.coeff t/q.coeff m)*q).coeff h) decomp
+              _ = _ := coeff_monomial_mul q (t-m) (j-(t-m)) _]
         by_cases eq : j=t
         · subst j
           rw [show t-(t-m)=m by omega]
           have nz : q.coeff m≠0 := by simpa [leadingCoeff,qm] using (leadingCoeff_ne_zero.mpr hq)
-          field_simp
+          field_simp [nz]
         · rw [cut j (by omega),coeff_eq_zero_of_natDegree_lt (show q.natDegree<j-(t-m) by omega)]
           ring
     · rw [reduce,if_neg mt]

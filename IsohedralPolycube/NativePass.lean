@@ -58,7 +58,7 @@ private theorem chunk_bounds {f : Formula} {i : ℕ} {b : Formula} (h : Chunk.bi
   | ex j a ih =>
     by_cases e : a.depth=0
     · simp [chunks,e] at h
-      cases h.1; cases h.2
+      rcases h with ⟨rfl,rfl⟩
       exact ⟨le_max_left _ _,e⟩
     · have inside : Chunk.binder i b∈chunks a := by simpa [chunks,e] using h
       obtain ⟨u,v⟩ := ih inside

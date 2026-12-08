@@ -78,8 +78,9 @@ theorem finite_variations {c : Env → List ℝ[X]} (hc : PolyList c) {x : Env �
   have z := finite_bind source (fun l => finite_bind (signs l) (fun ss => finite_const ss.signVariations))
   have e (v : Env) : ((t.run v).map (fun p => SignType.sign ((p.val v).eval (x v)))).signVariations =
       signVariationsAt (c v) (x v) := by
-    rw [← ht v,signVariationsAt_def,← List.signVariations_map_sign]
-    simp [List.map_map,Function.comp_def]
+    rw [← ht v,signVariationsAt_def]
+    simpa only [List.map_map,Function.comp_def] using
+      List.signVariations_map_sign ((t.run v).map (fun p => (p.val v).eval (x v)))
   simpa only [e] using z
 
 private theorem scalar_max {a b : Env → ℝ} (ha : Scalar a) (hb : Scalar b) : Scalar (fun v => max (a v) (b v)) := by
@@ -96,7 +97,7 @@ theorem scalar_cauchy {p : Env → ℝ[X]} (hp : Poly p) :
     induction m with
     | zero => simpa using scalar_rat 0
     | succ d ih =>
-      simpa [Finset.range_succ,Finset.sup_insert,NNReal.coe_sup,Real.norm_eq_abs,sup_eq_max] using
+      simpa [Finset.range_succ,Finset.sup_insert,sup_eq_max,NNReal.coe_max,Real.norm_eq_abs] using
         scalar_max (scalar_abs (hp.coeff d)) ih
   have c := scalar_add (scalar_mul (scalar_branch (finite_degree hp) sup) (scalar_inv (scalar_abs (scalar_leading hp)))) (scalar_rat 1)
   simpa [Polynomial.cauchyBound,div_eq_mul_inv,Real.norm_eq_abs] using c

@@ -82,14 +82,14 @@ private theorem recover (d i : ℕ) (p q r : Term) (l : ℕ) (t : Term)
     (which : (l=0 ∧ t=p) ∨ (l=1 ∧ t=q) ∨ (l=2 ∧ t=r)) (deg : t.degree≤d) (v : ℕ → ℝ) :
     model d l (fun k => (slot d i p q r k).val v)=fiberTerm i v t := by
   apply Eq.symm
-  apply Lagrange.eq_interpolate_of_eval_eq (fun u _ v _ eq => by exact_mod_cast eq)
+  apply Lagrange.eq_interpolate_of_eval_eq _ (fun u _ v _ eq => by exact_mod_cast eq)
   · simp only [Finset.card_range]
     exact (degree_le_natDegree.trans_lt (by exact_mod_cast (Nat.lt_succ_of_le ((fiber_degree t i v).trans deg))))
   · intro j hj
     have jlt := Finset.mem_range.mp hj
     have nm : (2+l*(d+1)+j)-2=l*(d+1)+j := by omega
     have dv : (l*(d+1)+j)/(d+1)=l := by rw [Nat.add_comm,Nat.add_mul_div_right _ _ (by omega),Nat.div_eq_of_lt jlt,zero_add]
-    have md : (l*(d+1)+j)%(d+1)=j := by rw [Nat.add_comm,Nat.add_mul_mod_self_left,Nat.mod_eq_of_lt jlt]
+    have md : (l*(d+1)+j)%(d+1)=j := by rw [Nat.add_comm,Nat.add_mul_mod_self_right,Nat.mod_eq_of_lt jlt]
     simp only [slot,if_neg (show ¬2+l*(d+1)+j<2 by omega),nm,dv,md]
     rcases which with ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩ <;> simp [atInteger_val]
 
@@ -198,7 +198,7 @@ theorem represents_samples (d i : ℕ) (f : Formula) (df : f.degree≤d) (v : �
   have find (a : ℝ) (ha : a∈R) : ∃ (t : Term) (k : Fin (d+1)),t∈terms f ∧ selected (fiberTerm i v t) k=a := by
     obtain ⟨t,ht,hit⟩ := root_label i v f a ha
     have len := (rank_bound hit).trans_le ((fiber_degree t i v).trans ((degree_mem f ht).trans df))
-    exact ⟨t,⟨_,by omega⟩,ht,select_rank hit⟩
+    exact ⟨t,⟨below (fiberTerm i v t) a,by omega⟩,ht,select_rank hit⟩
   simp only [cellSamples,sampleWith,Finset.mem_union,Finset.mem_singleton,Finset.mem_image] at hx
   rcases hx with ((((rfl|r)|⟨a,ha,rfl⟩)|⟨a,ha,rfl⟩)|⟨⟨a,b⟩,hab,rfl⟩)
   · exact ⟨⟨.zero,.const 0,.const 0,0,0⟩,(site_mem _ _).mpr ⟨Or.inl rfl,Or.inl rfl⟩,rfl⟩

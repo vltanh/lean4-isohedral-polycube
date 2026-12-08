@@ -20,3 +20,4 @@ public import IsohedralPolycube.PhysicalCorrectness
 public import IsohedralPolycube.QuantifierElimination
 public import IsohedralPolycube.BoundedElimination
 public import IsohedralPolycube.NativePass
+public import IsohedralPolycube.BoundedMachine
