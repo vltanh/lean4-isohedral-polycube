@@ -13,7 +13,8 @@ independently of Lean.
 
 ```sh
 make -C cpp
-cpp/isohedral-polycube cpp/examples/skew-tetracube.json
+cpp/isohedral-polycube cpp/examples/star.json
+cpp/isohedral-polycube cpp/examples/eight-copy.json
 make -C cpp test
 ```
 
@@ -21,7 +22,8 @@ If Z3 is installed under a custom prefix with `include/` and `lib/`, pass
 `Z3_HOME=/path/to/z3` to Make. Use `-` to read the input from standard input.
 `--timeout-ms N` sets the search budget, which defaults to 10,000 milliseconds.
 Use `--timeout-ms 0` to run without a deadline. `--real-only` starts directly
-with the real-algebraic search.
+with the real-algebraic search and skips the automatic lattice and box tests.
+The voxel list is the sole input to the default solver.
 
 | JSON status | Meaning | Exit code |
 | --- | --- | --- |
@@ -106,16 +108,6 @@ reach the corner, that tile would need an occupied voxel at the corresponding
 corner of its own bounding box. Every such voxel is missing from the star.
 The same box argument applies to the cube with only its corner voxels removed.
 
-For that clipped cube, a finite test also rules out tilings on the integer
-grid. A copy centred at the origin leaves a set of nearby voxel centres that
-cannot be covered by disjoint translates. The test enumerates every integer
-placement that reaches one of these centres. The obstruction applies to all
-placements with parallel voxel axes. A translate of the sampling lattice
-that avoids tile boundaries picks one point from each unit cube and turns
-any such tiling into a tiling on the integer grid. The real search on the
-clipped cube returns `unknown` within the default budget.
-[Clipped cube input](examples/clipped-cube.json) · [Grid check](test_solver.py)
-
 ## The quarter-turn tile
 
 A $2\times2$ square run in one corner of the prism connects to the next run
@@ -152,7 +144,59 @@ cpp/isohedral-polycube cpp/examples/quarter-turn-code.json
 
 [Example input](examples/quarter-turn-code.json) · [Figure and voxel generator](../docs/figures/quarter-turn-code.py)
 
+## An eight-copy box
+
+The piece fills an $8\times8\times64$ box with its images under a
+quarter-turn about the long axis and a half-turn about a transverse axis.
+The rotations generate a group that cycles between the two ends of the box
+and around its long axis. Every voxel orbit has eight members. The piece
+starts with a connected spine and paths to its tips, and adds adjacent
+voxels from unused orbits until it represents every orbit.
+
+Eight copies are the minimum for any rectangular box. Using voxel lower
+corners as coordinates, the piece has vertical segments at each corner of
+the $8\times8$ footprint. Their lower endpoints lie on the plane
+$z=7-x/8-y/4$, and their upper endpoints lie $57$ units higher. The convex
+hull therefore contains the slab between these planes over the footprint,
+of volume $8^2\cdot57=3648$. A box containing any rigid placement of the
+piece has at least that volume. Seven copies have combined volume $3584$.
+
+![One piece with arms at both ends, above the box made from eight rotated copies.](../docs/figures/eight-copy-tiling.png)
+
+[Example input](examples/eight-copy.json) · [Construction and figure](../docs/figures/eight-copy-tiling.py)
+
 ## Polycubes that cannot tile
+
+### One voxel removed
+
+Removing the corner $(2,2,2)$ from the $3\times3\times3$ cube leaves one
+representative of each residue $x+3y+9z\bmod 26$. Its translates by the
+kernel of that map tile space. Removing the face centre $(1,1,2)$ instead
+creates a unit pocket open on one side. A cube reaching an inward corner
+of the pocket is forced to align and occupy that voxel. Its placed tile
+would have room for at most one face neighbor, while every voxel of the
+dented cube has at least two.
+
+![Removing the top corner leaves a tiler. Removing the centre voxel of the top face leaves a non-tiler.](../docs/figures/cube-one-voxel.png)
+
+[Corner cut input](examples/cube-corner-cut.json) · [Face dent input](examples/cube-face-dent.json)
+
+### A cube with all corners removed
+
+Three occupied face neighbors along different axes force an empty voxel
+to be filled on their common grid. Near the vertex selected by those
+neighbors, each open octant across a face is occupied. A cube approaching
+the vertex through the empty octant has to stay within that octant near the
+vertex. Its three mutually orthogonal inward edge directions have
+nonnegative coordinates there. Their supports must be disjoint, so they
+lie along the coordinate axes and the cube occupies the empty voxel.
+
+Starting with the clipped cube and applying this rule to a finite patch
+rules out every placement. Each forced voxel admits only finitely many
+grid orientations and shifts, including reflections. Every branch of
+the patch search produces a conflict, regardless of the orientations of
+copies outside the forced patch. [Clipped cube input](examples/clipped-cube.json) ·
+[Patch check](test_solver.py)
 
 ### A square pipe with open ends
 
@@ -188,14 +232,16 @@ cpp/isohedral-polycube cpp/examples/unit-cavity.json
 
 ## Search
 
-The solver checks whether the tile's bounding box is filled by successive
-images under a box symmetry. It also checks for sealed chambers whose volume
-is incompatible with the tile volume, unit-width tunnel obstructions, and
-translational tilings certified by residues in integer lattices. A bounded
+The solver checks whether a subgroup of the box symmetries moves the tile
+through an orbit that fills its bounding box. It also checks for sealed
+chambers whose volume is incompatible with the tile volume, unit-width
+tunnel obstructions, and translational tilings certified by residues in
+integer lattices. A bounded
 grid scan finds sealed chambers by exploring face-connected empty voxels.
 When the box exceeds the scan budget, the chamber check looks for sealed unit
-cavities. The integer lattice search can stop at a work limit and pass the
-input to the real-algebraic search.
+cavities. A bounded local placement search checks for conflicts from forced
+voxels. If these tests give no decision, the solver runs the real-algebraic
+search.
 
 The real search uses the manuscript's bounds on the number of representatives,
 the basis, its inverse, and the representative offsets. It permits arbitrary
@@ -226,6 +272,11 @@ Disjoint interiors and the determinant condition imply coverage. The periodic
 copies have total volume $qn$ modulo the lattice, which equals the cell volume.
 They form a locally finite union of closed sets, so an uncovered point would
 lie in an open hole of positive volume. The tile action and lattice equations
-then supply the required symmetries. The C++ solver uses this feasibility search
-with Z3, while the Lean polynomial-time bound applies to the paper's binary-tape
-algorithm. [Lean search formula](../IsohedralPolycube/Sentence.lean) · [Lean theorem](../IsohedralPolycube/PolynomialDecision.lean)
+then supply the required symmetries. The Z3 search can reach its time limit.
+
+The Lean polynomial-time bound concerns the paper's binary-tape algorithm.
+Its explicit shift grid for an $n$-voxel input has $(400000n+1)^3$ entries.
+Even a seven-voxel input gives about $2.2\times10^{19}$ entries before
+quantifier elimination. The C++ solver finds the star by its integer lattice
+residues and uses Z3 for the more general feasibility search.
+[Lean search formula](../IsohedralPolycube/Sentence.lean) · [Lean theorem](../IsohedralPolycube/PolynomialDecision.lean)

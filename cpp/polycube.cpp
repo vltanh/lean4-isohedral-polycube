@@ -232,23 +232,70 @@ bool has_tunnel_obstruction(const Polycube& tile, const Cell& extents, Clock::ti
     return false;
 }
 
+struct BoxSymmetry {
+    IntMatrix orientation;
+    Cell translation;
+    int image;
+};
+
+using BoxProduct = std::vector<std::vector<int>>;
+
+IntMatrix compose(const IntMatrix& a, const IntMatrix& b) {
+    IntMatrix product{};
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            for (int k = 0; k < 3; ++k) product[i][j] += a[i][k] * b[k][j];
+        }
+    }
+    return product;
+}
+
+Witness box_witness(const Polycube& tile, const IntMatrix& basis,
+                    const std::vector<BoxSymmetry>& symmetries, const BoxProduct& products,
+                    const std::vector<int>& representatives, const std::vector<int>& slots) {
+    const Vec<std::string> zero{"0", "0", "0"};
+    Witness witness{strings(basis), {}};
+    for (const auto i : representatives) {
+        const auto& symmetry = symmetries[i];
+        Vec<std::string> offset{};
+        for (int row = 0; row < 3; ++row) {
+            mpq_class value = static_cast<long>(symmetry.translation[row]) - tile.local_centroid[row];
+            for (int col = 0; col < 3; ++col) {
+                value += static_cast<long>(symmetry.orientation[row][col]) * tile.local_centroid[col];
+            }
+            offset[row] = value.get_str();
+        }
+        const auto orientation = strings(symmetry.orientation);
+        Placement placement{orientation, offset, orientation, {}};
+        for (const auto j : representatives) {
+            const auto image = symmetries[products[i][j]].image;
+            placement.tile_action.push_back({slots[image], zero});
+        }
+        witness.placements.push_back(std::move(placement));
+    }
+    return witness;
+}
+
 std::optional<Witness> box_tiling(const Polycube& tile, const Cell& extents, Clock::time_point deadline) {
     const auto n = static_cast<Integer>(tile.cells.size());
-    // The order of a signed permutation of three axes is at most six.
-    const auto volume = box_volume(extents, 6 * n);
+    const auto volume = box_volume(extents, max_representatives * n);
     if (!volume || *volume % n != 0) return std::nullopt;
     const auto copies = static_cast<int>(*volume / n);
     IntMatrix basis{};
     for (int i = 0; i < 3; ++i) basis[i][i] = extents[i];
-    const Vec<std::string> zero{"0", "0", "0"};
-    auto base = base_placement();
-    base.tile_action.push_back({0, zero});
-    if (copies == 1) return Witness{strings(basis), {base}};
+    if (copies == 1) {
+        auto base = base_placement();
+        base.tile_action.push_back({0, {"0", "0", "0"}});
+        return Witness{strings(basis), {base}};
+    }
 
-    auto symmetries = signed_permutations();
+    auto orientations = signed_permutations();
     const IntMatrix half_turn{{{-1, 0, 0}, {0, -1, 0}, {0, 0, 1}}};
-    std::iter_swap(symmetries.begin(), std::find(symmetries.begin(), symmetries.end(), half_turn));
-    for (const auto& symmetry : symmetries) {
+    std::iter_swap(orientations.begin(), std::find(orientations.begin(), orientations.end(), half_turn));
+    const std::vector<Cell> base(tile.cells.begin(), tile.cells.end());
+    std::vector<BoxSymmetry> symmetries;
+    std::vector<std::vector<Cell>> images;
+    for (const auto& orientation : orientations) {
         check_time(deadline);
         Vec<int> axes{};
         Cell signs{};
@@ -256,55 +303,87 @@ std::optional<Witness> box_tiling(const Polycube& tile, const Cell& extents, Clo
         bool preserves_box = true;
         for (int i = 0; i < 3; ++i) {
             int j = 0;
-            while (symmetry[i][j] == 0) ++j;
+            while (orientation[i][j] == 0) ++j;
             axes[i] = j;
-            signs[i] = symmetry[i][j];
+            signs[i] = orientation[i][j];
             translation[i] = signs[i] < 0 ? extents[i] - 1 : 0;
             preserves_box = preserves_box && extents[i] == extents[j];
         }
         if (!preserves_box) continue;
+        std::vector<Cell> image;
+        image.reserve(base.size());
+        for (const auto& cell : base) {
+            Cell point{};
+            for (int i = 0; i < 3; ++i) point[i] = signs[i] * cell[axes[i]] + translation[i];
+            image.push_back(point);
+        }
+        std::sort(image.begin(), image.end());
+        int label = -1;
+        if (image == base || std::none_of(image.begin(), image.end(), [&](const Cell& point) {
+                return tile.cells.count(point) != 0;
+            })) {
+            label = static_cast<int>(std::find(images.begin(), images.end(), image) - images.begin());
+            if (label == static_cast<int>(images.size())) images.push_back(std::move(image));
+        }
+        symmetries.push_back({orientation, translation, label});
+    }
+    const auto order = static_cast<int>(symmetries.size());
+    if (static_cast<int>(images.size()) < copies || order % copies != 0) return std::nullopt;
 
-        std::set<Cell> occupied = tile.cells;
-        std::vector<Cell> image(tile.cells.begin(), tile.cells.end());
-        IntMatrix power = identity;
-        Cell displacement{};
-        Witness witness{strings(basis), {}};
-        for (int copy = 0; copy < copies; ++copy) {
+    const auto index = [&](const IntMatrix& orientation) {
+        return static_cast<int>(std::find_if(symmetries.begin(), symmetries.end(), [&](const BoxSymmetry& s) {
+            return s.orientation == orientation;
+        }) - symmetries.begin());
+    };
+    const auto unit = index(identity);
+    BoxProduct products(order, std::vector<int>(order));
+    for (int i = 0; i < order; ++i) {
+        for (int j = 0; j < order; ++j) {
+            products[i][j] = index(compose(symmetries[i].orientation, symmetries[j].orientation));
+        }
+    }
+
+    // If every element sends the base tile to itself or a disjoint image,
+    // the whole orbit packs. Products compare any pair by pulling one back.
+    const auto bit = [](int i) { return std::uint64_t{1} << i; };
+    std::vector<std::vector<int>> groups{{unit}};
+    std::set<std::uint64_t> seen{bit(unit)};
+    for (std::size_t k = 0; k < groups.size(); ++k) {
+        const auto parent = groups[k];
+        for (int g = 0; g < order; ++g) {
             check_time(deadline);
-            if (copy != 0) {
-                const auto pack = std::all_of(image.begin(), image.end(), [&](const Cell& cell) {
-                    return occupied.insert(cell).second;
-                });
-                if (!pack) break;
-            }
-
-            Vec<std::string> offset{};
-            for (int i = 0; i < 3; ++i) {
-                mpq_class component = static_cast<long>(displacement[i]) - tile.local_centroid[i];
-                for (int j = 0; j < 3; ++j) {
-                    component += static_cast<long>(power[i][j]) * tile.local_centroid[j];
+            if (symmetries[g].image < 0 || std::find(parent.begin(), parent.end(), g) != parent.end()) continue;
+            auto generators = parent;
+            generators.push_back(g);
+            std::vector<int> group{unit};
+            auto mask = bit(unit);
+            bool packs = true;
+            for (std::size_t i = 0; i < group.size() && packs; ++i) {
+                for (const auto generator : generators) {
+                    const auto product = products[group[i]][generator];
+                    if (symmetries[product].image < 0) {
+                        packs = false;
+                        break;
+                    }
+                    if ((mask & bit(product)) == 0) {
+                        mask |= bit(product);
+                        group.push_back(product);
+                    }
                 }
-                offset[i] = component.get_str();
             }
-            Placement placement{strings(power), offset, strings(power), {}};
-            for (int j = 0; j < copies; ++j) placement.tile_action.push_back({(copy + j) % copies, zero});
-            witness.placements.push_back(std::move(placement));
-            // A disjoint orbit filling the box is permuted by its generating symmetry.
-            if (copy + 1 == copies) return witness;
-
-            IntMatrix next_power{};
-            Cell next_displacement{};
-            for (int i = 0; i < 3; ++i) {
-                next_displacement[i] = signs[i] * displacement[axes[i]] + translation[i];
-                for (int j = 0; j < 3; ++j) next_power[i][j] = signs[i] * power[axes[i]][j];
+            if (!packs || !seen.insert(mask).second) continue;
+            std::vector<int> representatives;
+            std::vector<int> slots(images.size(), -1);
+            for (const auto i : group) {
+                auto& slot = slots[symmetries[i].image];
+                if (slot >= 0) continue;
+                slot = static_cast<int>(representatives.size());
+                representatives.push_back(i);
             }
-            power = next_power;
-            displacement = next_displacement;
-            for (auto& cell : image) {
-                Cell next{};
-                for (int i = 0; i < 3; ++i) next[i] = signs[i] * cell[axes[i]] + translation[i];
-                cell = next;
+            if (static_cast<int>(representatives.size()) == copies) {
+                return box_witness(tile, basis, symmetries, products, representatives, slots);
             }
+            groups.push_back(std::move(group));
         }
     }
     return std::nullopt;
@@ -349,6 +428,81 @@ std::optional<Witness> lattice_tiling(const Polycube& tile, Clock::time_point de
     return std::nullopt;
 }
 
+// An empty voxel with a filled neighbor on each axis has an isolated corner.
+// A cube reaching that corner from inside the voxel must coincide with it.
+bool corner_patch_conflicts(std::set<Cell>& occupied, const Cell& extents,
+                            const std::set<std::vector<Cell>>& anchored,
+                            unsigned& work_remaining, Clock::time_point deadline) {
+    check_time(deadline);
+    Cell target{};
+    std::vector<const std::vector<Cell>*> best;
+    for (Integer x = -1; x <= extents[0]; ++x) {
+        for (Integer y = -1; y <= extents[1]; ++y) {
+            for (Integer z = -1; z <= extents[2]; ++z) {
+                const Cell hole{x, y, z};
+                if (occupied.count(hole)) continue;
+                bool forced = true;
+                for (int axis = 0; axis < 3; ++axis) {
+                    forced &= occupied.count(add(hole, directions[2 * axis])) ||
+                              occupied.count(add(hole, directions[2 * axis + 1]));
+                }
+                if (!forced) continue;
+
+                std::vector<const std::vector<Cell>*> choices;
+                for (const auto& offsets : anchored) {
+                    if (work_remaining == 0) return false;
+                    --work_remaining;
+                    const auto fits = std::none_of(offsets.begin(), offsets.end(), [&](const Cell& point) {
+                        return occupied.count(add(hole, point)) != 0;
+                    });
+                    if (fits) choices.push_back(&offsets);
+                    if (!best.empty() && choices.size() >= best.size()) break;
+                }
+                if (choices.empty()) return true;
+                if (best.empty() || choices.size() < best.size()) {
+                    target = hole;
+                    best = std::move(choices);
+                }
+            }
+        }
+    }
+    if (best.empty()) return false;
+    for (const auto* offsets : best) {
+        for (const auto& point : *offsets) occupied.insert(add(target, point));
+        const auto conflict = corner_patch_conflicts(occupied, extents, anchored, work_remaining, deadline);
+        for (const auto& point : *offsets) occupied.erase(add(target, point));
+        if (!conflict) return false;
+    }
+    return true;
+}
+
+bool has_forced_corner_conflict(const Polycube& tile, const Cell& extents, Clock::time_point deadline) {
+    if (!box_volume(add(extents, {2, 2, 2}), 256)) return false;
+    std::set<std::vector<Cell>> anchored;
+    for (const auto& orientation : signed_permutations()) {
+        check_time(deadline);
+        std::vector<Cell> points;
+        for (const auto& cell : tile.cells) {
+            Cell image{};
+            for (int i = 0; i < 3; ++i) {
+                for (int j = 0; j < 3; ++j) image[i] += orientation[i][j] * cell[j];
+            }
+            points.push_back(image);
+        }
+        std::sort(points.begin(), points.end());
+        for (const auto& point : points) {
+            auto offsets = points;
+            for (auto& offset : offsets) {
+                for (int axis = 0; axis < 3; ++axis) offset[axis] -= point[axis];
+            }
+            anchored.insert(std::move(offsets));
+        }
+    }
+    auto occupied = tile.cells;
+    unsigned work_remaining = 100000;
+    return corner_patch_conflicts(occupied, extents, anchored, work_remaining, deadline);
+}
+
 Result recognize(const Polycube& tile, Clock::time_point deadline, bool real_only) {
     try {
         if (!real_only) {
@@ -364,6 +518,9 @@ Result recognize(const Polycube& tile, Clock::time_point deadline, bool real_onl
                 return {"no", "unit-width tunnel forces a voxel neighbor into its wall"};
             }
             if (auto witness = lattice_tiling(tile, deadline)) return {"yes", "", std::move(*witness)};
+            if (has_forced_corner_conflict(tile, extents, deadline)) {
+                return {"no", "forced voxel placements conflict"};
+            }
         }
         return real_search(tile, deadline);
     } catch (const TimeLimit&) {

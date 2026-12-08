@@ -65,14 +65,17 @@ def check_grid_witness(cells, result):
     reps = result["representatives"]
     assert determinant == len(reps) * len(cells)
 
-    def place(rep, point):
-        return add(centroid, apply(matrix(rep["orientation"]), subtract(point, centroid)), vector(rep["offset"]))
+    orientations = [matrix(rep["orientation"]) for rep in reps]
+    offsets = [vector(rep["offset"]) for rep in reps]
 
-    placed = [{place(rep, cell) for cell in cells} for rep in reps]
+    def place(i, point):
+        return add(centroid, apply(orientations[i], subtract(point, centroid)), offsets[i])
+
+    placed = [{place(i, cell) for cell in cells} for i in range(len(reps))]
     assert placed[0] == set(map(tuple, cells))
     residues = set()
-    for rep, centers in zip(reps, placed):
-        orientation = matrix(rep["orientation"])
+    for i, (rep, centers) in enumerate(zip(reps, placed)):
+        orientation = orientations[i]
         lattice = matrix(rep["lattice_action"])
         assert all(sorted(abs(x) for x in row) == [0, 0, 1] for row in orientation)
         assert all(dot(row, other) == 0 for i, row in enumerate(orientation) for other in orientation[:i])
@@ -86,7 +89,7 @@ def check_grid_witness(cells, result):
         for before, image in zip(placed, rep["tile_action"]):
             shift = apply(basis, vector(image["shift"]))
             after = placed[image["representative"]]
-            assert {place(rep, point) for point in before} == {add(point, shift) for point in after}
+            assert {place(i, point) for point in before} == {add(point, shift) for point in after}
     assert len(residues) == determinant
 
 
@@ -111,23 +114,31 @@ assert {(x - 2 * y - 3 * z) % 7 for x, y, z in star} == set(range(7))
 
 clipped = set(map(tuple, json.loads((HERE / "examples/clipped-cube.json").read_text())))
 assert clipped == {c for c in product((-1, 0, 1), repeat=3) if 0 in c}
-targets = {(-1, -2, 0), (0, -2, -1), (0, -2, 0), (0, -2, 1),
-           (1, -2, 0), (1, -1, -1), (1, -1, 1), (2, -1, 0)}
-placements = {}
-for point in targets:
-    positions = [{add(voxel, subtract(point, at)) for voxel in clipped} for at in clipped]
-    placements[point] = [tile for tile in positions if tile.isdisjoint(clipped)]
+corner_failure = {"status": "no", "reason": "forced voxel placements conflict"}
+assert solve(sorted(clipped)) == corner_failure
+clipped_patch = list(product(range(-2, 3), repeat=3))
+placements = {point: [{add(voxel, subtract(point, at)) for voxel in clipped} for at in clipped]
+              for point in clipped_patch}
 
 
-def cover_grid_points(remaining, occupied):
-    if not remaining:
+def can_extend_clipped_patch(occupied):
+    axes = ((1, 0, 0), (0, 1, 0), (0, 0, 1))
+    forced = [point for point in clipped_patch if point not in occupied and
+              all(add(point, d) in occupied or subtract(point, d) in occupied for d in axes)]
+    if not forced:
         return True
-    choices = min(([tile for tile in placements[point] if tile.isdisjoint(occupied)]
-                   for point in remaining), key=len)
-    return any(cover_grid_points(remaining - tile, occupied | tile) for tile in choices)
+    options = min(([tile for tile in placements[point] if tile.isdisjoint(occupied)]
+                   for point in forced), key=len)
+    return any(can_extend_clipped_patch(occupied | tile) for tile in options)
 
 
-assert not cover_grid_points(targets, clipped)
+assert not can_extend_clipped_patch(clipped)
+
+corner_cut = json.loads((HERE / "examples/cube-corner-cut.json").read_text())
+check_grid_witness(corner_cut, solve(corner_cut))
+assert {(x + 3 * y + 9 * z) % 26 for x, y, z in corner_cut} == set(range(26))
+dent = json.loads((HERE / "examples/cube-face-dent.json").read_text())
+assert solve(dent) == corner_failure
 
 twist = json.loads((HERE / "examples/quarter-turn-code.json").read_text())
 result = solve(twist)
@@ -158,6 +169,19 @@ for x, y in product(range(4), repeat=2):
     # Each triangle contributes its area times the mean of its vertex heights.
     box_volume_lower_bound += (a + b + c + d + max(a + c, b + d)) / 6
 assert box_volume_lower_bound == Fraction(1181, 3) > 3 * len(twist)
+
+eight_copy = json.loads((HERE / "examples/eight-copy.json").read_text())
+result = solve(eight_copy)
+check_grid_witness(eight_copy, result)
+assert matrix(result["basis"]) == ((8, 0, 0), (0, 8, 0), (0, 0, 64))
+assert len(result["representatives"]) == 8
+cells = set(map(tuple, eight_copy))
+for i, j in product(range(2), repeat=2):
+    # The outer voxel edges give a pair of vertices separated by 57 units.
+    slope = i + 2 * j
+    assert (7 * i, 7 * j, 7 - slope) in cells
+    assert (7 * i, 7 * j, 63 - slope) in cells
+assert 8**2 * 57 > 7 * len(eight_copy)
 
 ell = [[0, 0, 0], [1, 0, 0], [0, 1, 0]]
 check_grid_witness(ell, solve(ell))
