@@ -180,7 +180,7 @@ neighbor. The bounding boxes share the voxel positions $(2,2,0)$ and
 $(2,2,1)$. The original cube has the lower voxel, and the reflected cube
 has the upper voxel. Each fills the other's dent.
 
-![A point-reflected pair of edge-cut cubes and two layers of their tiling, marking where the cubes fill each other's dents.](../docs/figures/edge-cut-tiling.png)
+![Dashed bounding boxes share a column of two voxels. Sections through the pair show the blue cube occupying the lower slot and the amber cube occupying the upper slot.](../docs/figures/edge-cut-tiling.png)
 
 Repeat the pair by all integer translations of residue zero under
 $r(x,y,z)=2x+18y-3z\bmod 52$. The blue cube occupies $26$ distinct residues.

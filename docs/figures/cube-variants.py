@@ -142,41 +142,48 @@ def edge_tiling():
         x, y, z = point
         return (2 * x + 18 * y - 3 * z) % 52
 
-    tiles = (tile, other)
-    representatives = {code(point): (i, point) for i, part in enumerate(tiles) for point in part}
-    assert set(representatives) == set(range(52))
+    def bounds(points):
+        return [range(min(axis), max(axis) + 1) for axis in zip(*points)]
 
-    def owner(point):
-        i, rep = representatives[code(point)]
-        return i, tuple(x - y for x, y in zip(point, rep))
+    assert {code(point) for point in tile | other} == set(range(52))
+    assert set(product(*bounds(tile))) & set(product(*bounds(other))) == contact
+
+    def camera(point):
+        x, y, z = point
+        return x, -y - 1, z
 
     surface, ctx = canvas(1210, 457)
     line(ctx, ((448, 44), (448, 365)))
-    pair = {(x, -y - 1, z): shade for part, shade in ((tile, BLUE), (other, ORANGE))
-            for x, y, z in part}
-    draw_voxels(ctx, pair, projection(pair, (220, 196), 48))
-    text(ctx, "The point-reflected pair", 220, 401, 23, INK, bold=True)
+    on_page = projection(list(map(camera, tile | other)), (220, 196), 52)
+    ctx.set_dash([5, 4])
+    for part, palette in ((tile, BLUE), (other, ORANGE)):
+        limits = bounds(list(map(camera, part)))
+        for axis in range(3):
+            for start in product(*[(r.start,) if i == axis else (r.start, r.stop)
+                                   for i, r in enumerate(limits)]):
+                end = tuple(limits[i].stop if i == axis else p for i, p in enumerate(start))
+                line(ctx, (on_page(start), on_page(end)), palette[0], 2, .8)
+    ctx.set_dash([])
+    slots = {camera((2, 2, 0)): BLUE, camera((2, 2, 1)): ORANGE}
+    draw_voxels(ctx, slots, on_page)
+    text(ctx, "The shared column", 220, 401, 23, INK, bold=True)
+    text(ctx, "Dashed lines show the bounding boxes", 220, 431, 18, MUTED)
 
-    # Mark the same column in two adjacent layers of the full tiling.
-    size, top = 45, 52
-    colors = (BLUE[2], ORANGE[2])
+    size, top = 60, 56
     for z, left in ((0, 481), (1, 850)):
-        for x, y in product(range(-1, 6), repeat=2):
-            i, shift = owner((x, y, z))
-            shade = colors[i] if shift == (0, 0, 0) else ("#DDE9F0", "#F1E5D9")[i]
-            px, py = left + (x + 1) * size, top + (5 - y) * size
+        for x, y in product(range(5), repeat=2):
+            point = (x, y, z)
+            shade = BLUE[2] if point in tile else ORANGE[2] if point in other else "#F8FAFC"
+            px, py = left + x * size, top + (4 - y) * size
             square(ctx, px, py, size, shade)
-            if owner((x - 1, y, z)) != (i, shift):
-                line(ctx, ((px, py), (px, py + size)), INK, 1.8, .65)
-            if owner((x, y + 1, z)) != (i, shift):
-                line(ctx, ((px, py), (px + size, py)), INK, 1.8, .65)
-        ctx.rectangle(left + 3 * size + 3, top + 3 * size + 3, size - 6, size - 6)
+        ctx.rectangle(left + 2 * size + 3, top + 2 * size + 3, size - 6, size - 6)
         color(ctx, INK)
         ctx.set_line_width(2.4)
         ctx.stroke()
-        centre = left + 7 * size / 2
-        text(ctx, f"Layer z = {z}", centre, 401, 23, INK, bold=True)
-        text(ctx, ("Blue fills amber’s dent", "Amber fills blue’s dent")[z], centre, 431, 18, MUTED)
+        centre = left + 5 * size / 2
+        text(ctx, f"Pair at z = {z}", centre, 401, 23, INK, bold=True)
+        text(ctx, ("Only blue fills the marked slot", "Only amber fills the marked slot")[z],
+             centre, 431, 18, MUTED)
 
     surface.write_to_png(str(HERE / "edge-cut-tiling.png"))
 
