@@ -123,55 +123,6 @@ structure LocalChecks (P : Set V) (n : ℕ) : Prop where
     Disjoint (interior (F.rep P i)) (interior (F.tile P (j,z)))
 
 end Frame
-/-- Qualitative first Bieberbach theorem in dimension three. For a properly
-discontinuous Euclidean group with relatively dense orbit, the set of linear
-parts is finite. There is no cardinality or lattice conclusion in the input. -/
-def BieberbachFiniteHolonomy3 : Prop :=
-  ∀ G : Subgroup Rigid,
-    (∀ R : ℝ, {g : Rigid | g ∈ G ∧ ‖g 0‖ ≤ R}.Finite) →
-    (∃ R : ℝ, ∀ x : V, ∃ g ∈ G, dist x (g 0) ≤ R) →
-    (Set.range (fun g : G => g.val.toRealLinearIsometryEquiv)).Finite
-
-/-- The qualitative first Bieberbach theorem suffices for all basis and
-index information used by the finite search. -/
-theorem crystallographicLattice_of_finiteHolonomy (h : BieberbachFiniteHolonomy3) :
-    CrystallographicLattice3 := by
-  sorry
-
-/-- For a valid voxel list, qualitative finiteness of the crystallographic
-point group suffices for exact geometric recognition by the real sentence. -/
-theorem sentence_correct_of_finiteHolonomy (h : BieberbachFiniteHolonomy3)
-    (P : Polycube) (s : List Z3) (hs : s.Nodup) (hc : s.toFinset = P.cells) :
-    (Search.sentence s).TrueAt (fun _ => 0) ↔ HasIsohedralTiling (shape P.cells) := by
-  sorry
-
-/-- Single-tape recognition from qualitative crystallographic finiteness,
-bounded real decision, and a polynomial-time writer for the exact sentence. -/
-theorem polynomialRecognition_of_finiteHolonomy
-    (h : BieberbachFiniteHolonomy3) (decision : BoundedRealDecision)
-    (writer : PolynomialWriter voxelsCode (fun s => formulaCode (Search.sentence s))) :
-    PolynomialIsohedralRecognition := by
-  sorry
-
-/-- Every isohedral polycube tiling admits a bounded frame for the explicit
-finite search, including tilings with arbitrary real placements. -/
-theorem frameExtraction : FrameExtraction := by
-  sorry
-
-/-- On valid voxel lists, truth of the generated sentence is exactly
-existence of an unrestricted isohedral tiling of Euclidean three-space. -/
-theorem sentence_iff_isohedral (P : Polycube) (s : List Z3) (hs : s.Nodup)
-    (hc : s.toFinset = P.cells) :
-    (Search.sentence s).TrueAt (fun _ => 0) ↔ HasIsohedralTiling (shape P.cells) := by
-  sorry
-
-/-- The remaining hypotheses for polynomial time concern only the two
-tape computations. All Euclidean geometry and all search bounds are derived. -/
-theorem polynomialRecognition_of_writer_and_decision (decision : BoundedRealDecision)
-    (writer : PolynomialWriter voxelsCode (fun s => formulaCode (Search.sentence s))) :
-    PolynomialIsohedralRecognition := by
-  sorry
-
 end IsohedralPolycube
 
 namespace IsohedralPolycube
