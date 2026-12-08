@@ -173,12 +173,18 @@ origin of that neighboring copy fills the missing corner.
 
 ![Two copies interlock at the missing corner. A horizontal slice of the full tiling shows the neighboring voxel outlined.](../docs/figures/corner-cut-tiling.png)
 
+![Whole translates of the corner-cut cube alongside a cutaway of the tiling. The amber voxel filling the blue cube's corner is outlined.](../docs/figures/corner-cut-space.png)
+
 ### The edge cuts
 
 Reflect the edge-cut cube through the point $(2,2,1/2)$ to place its
 neighbor. The bounding boxes share the voxel positions $(2,2,0)$ and
 $(2,2,1)$. The original cube has the lower voxel, and the reflected cube
 has the upper voxel. Each fills the other's dent.
+
+In isolation, the reflected piece can slide in along the $x$ axis from
+the right. In every voxel row with fixed $(y,z)$ that meets both pieces,
+the reflected piece lies to the right of the original.
 
 ![All layers of the edge-cut pair, ordered from top to bottom. Blue fills the marked slot in the top and lower middle layers. Amber fills it in the upper middle and bottom layers.](../docs/figures/edge-cut-tiling.png)
 
@@ -188,6 +194,11 @@ Point reflection sends each residue $a$ to $25-a$, and the resulting set
 of $26$ residues is the complement of the blue set. Each lattice coset
 therefore has one voxel in the pair. The point reflection exchanges the
 copies and preserves the tiling.
+
+The patch uses the period vectors $(3,0,2)$, $(-1,3,0)$ and $(-2,-2,4)$.
+The box on the right is a cutaway window of the tiling.
+
+![Whole pairs of edge-cut cubes alongside a cutaway of the tiling. The blue and amber copies form the highlighted pair.](../docs/figures/edge-cut-space.png)
 
 Removing both the edge centre and its adjacent corner gives a translational
 tiling using $x-8y-11z\bmod 25$.

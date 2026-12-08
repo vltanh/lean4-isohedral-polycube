@@ -87,6 +87,15 @@ def residue(point):
     return (x + 3 * y + 9 * z) % 26
 
 
+def edge_residue(point):
+    x, y, z = point
+    return (2 * x + 18 * y - 3 * z) % 52
+
+
+def reflected_edge(tile):
+    return {(4 - x, 4 - y, 1 - z) for x, y, z in tile}
+
+
 def corner_tiling():
     tile = read_tile("cube-corner-cut")
     cut = (2, 2, 2)
@@ -131,21 +140,16 @@ def corner_tiling():
 
 def edge_tiling():
     tile = read_tile("cube-edge-cut")
-    reflect = (4, 4, 1)
-    other = {tuple(t - x for t, x in zip(reflect, point)) for point in tile}
+    other = reflected_edge(tile)
     contact = {(2, 2, 0), (2, 2, 1)}
     assert tile & contact == {(2, 2, 0)}
     assert other & contact == {(2, 2, 1)}
     assert tile.isdisjoint(other)
 
-    def code(point):
-        x, y, z = point
-        return (2 * x + 18 * y - 3 * z) % 52
-
     def bounds(points):
         return [range(min(axis), max(axis) + 1) for axis in zip(*points)]
 
-    assert {code(point) for point in tile | other} == set(range(52))
+    assert {edge_residue(point) for point in tile | other} == set(range(52))
     assert set(product(*bounds(tile))) & set(product(*bounds(other))) == contact
 
     layers = sorted({z for _, _, z in tile | other}, reverse=True)
@@ -190,7 +194,91 @@ def edge_tiling():
     surface.write_to_png(str(HERE / "edge-cut-tiling.png"))
 
 
+def space_tiling(parts, residue, periods, highlights, cut_height, name, caption):
+    """Draw whole pieces and an exact clipped window of their lattice tiling."""
+    def cross(a, b):
+        return tuple(a[(i + 1) % 3] * b[(i + 2) % 3] - a[(i + 2) % 3] * b[(i + 1) % 3]
+                     for i in range(3))
+
+    def dot(a, b):
+        return sum(x * y for x, y in zip(a, b))
+
+    def translated(a, b):
+        return tuple(x + y for x, y in zip(a, b))
+
+    representatives = {residue(p): (i, p) for i, part in enumerate(parts) for p in part}
+    dual = [cross(periods[(i + 1) % 3], periods[(i + 2) % 3]) for i in range(3)]
+    index = abs(dot(periods[0], dual[0]))
+    assert all(residue(period) == 0 for period in periods)
+    assert index == sum(map(len, parts))
+    assert set(representatives) == set(range(index))
+
+    palettes = (
+        ("#708FA3", "#526F87", "#B0CAD8"), ("#7D709C", "#665582", "#BDADD7"),
+        ("#568E7C", "#3E7461", "#A0CABA"), ("#A87777", "#8A5D65", "#E2BBC1"),
+        ("#939061", "#797648", "#CFC99A"), ("#677BAC", "#4B608F", "#ABB8E3"),
+        ("#9A7B60", "#83664C", "#D9C1A7"), ("#588B96", "#3D717D", "#97C2C9"),
+    )
+
+    def shade(part, shift):
+        if shift in highlights:
+            return highlights[shift][part]
+        palette = palettes[sum(2**i * ((dot(shift, d) // index) % 2) for i, d in enumerate(dual))]
+        if part == 0:
+            return palette
+        # The lighter shade identifies the mate within each unmarked pair.
+        return tuple("#" + "".join(f"{(2*int(c[i:i+2], 16)+255)//3:02X}" for i in (1, 3, 5))
+                     for c in palette)
+
+    shifts = [(0, 0, 0)] + [tuple(-x for x in p) for p in periods]
+    shifts.extend(s for s in highlights if s not in shifts)
+    patch = {}
+    for shift in shifts:
+        for i, part in enumerate(parts):
+            for point in part:
+                placed = translated(point, shift)
+                assert placed not in patch
+                patch[placed] = shade(i, shift)
+
+    low, high, cut_side = -1, 6, 1
+    window = {}
+    for x, y, z in product(range(low, high), repeat=3):
+        if x >= cut_side and y >= cut_side and z >= cut_height:
+            continue
+        point = (x, y, z)
+        i, rep = representatives[residue(point)]
+        shift = tuple(p - q for p, q in zip(point, rep))
+        window[point] = shade(i, shift)
+
+    surface, ctx = canvas(1240, 605)
+    line(ctx, ((619, 44), (619, 505)))
+    if len(parts) == 1:
+        # Look from the side to keep the two highlighted cubes visible.
+        patch = {(x, -y - 1, z): palette for (x, y, z), palette in patch.items()}
+    draw_voxels(ctx, patch, projection(patch, (307, 267), 39))
+    on_page = projection(product(range(low, high), repeat=3), (927, 267), 44)
+    draw_voxels(ctx, window, on_page)
+    ctx.set_dash([5, 4])
+    for p in ((cut_side, high, high), (high, cut_side, high)):
+        line(ctx, (on_page(p), on_page((high, high, high))), MUTED, 1.6, .7)
+    ctx.set_dash([])
+    corners = ((2, 2), (3, 2), (3, 3), (2, 3), (2, 2))
+    line(ctx, [on_page((x, y, cut_height)) for x, y in corners], INK, 2.3)
+    for x, title, detail in ((307, "Whole copies", caption),
+                             (927, "Cutaway of the space tiling", "Dashed lines mark a corner cut away")):
+        text(ctx, title, x, 551, 28, INK, bold=True)
+        text(ctx, detail, x, 582, 19, MUTED)
+    surface.write_to_png(str(HERE / name))
+
+
 if __name__ == "__main__":
     variants()
     corner_tiling()
     edge_tiling()
+    space_tiling((read_tile("cube-corner-cut"),), residue, ((3, -1, 0), (0, 3, -1), (-1, 0, 3)),
+                 {(0, 0, 0): (BLUE,), (2, 2, 2): (ORANGE,)}, 3, "corner-cut-space.png",
+                 "Amber fills the corner missing from blue")
+    edge = read_tile("cube-edge-cut")
+    space_tiling((edge, reflected_edge(edge)), edge_residue, ((3, 0, 2), (-1, 3, 0), (-2, -2, 4)),
+                 {(0, 0, 0): (BLUE, ORANGE)}, 2, "edge-cut-space.png",
+                 "Blue and amber mark one pair")
