@@ -1,4 +1,4 @@
-"""Draw cube variants and the translational tiling of the corner cut."""
+"""Draw cube variants and tilings for the corner and edge cuts."""
 
 from itertools import product
 import json
@@ -129,6 +129,59 @@ def corner_tiling():
     surface.write_to_png(str(HERE / "corner-cut-tiling.png"))
 
 
+def edge_tiling():
+    tile = read_tile("cube-edge-cut")
+    reflect = (4, 4, 1)
+    other = {tuple(t - x for t, x in zip(reflect, point)) for point in tile}
+    contact = {(2, 2, 0), (2, 2, 1)}
+    assert tile & contact == {(2, 2, 0)}
+    assert other & contact == {(2, 2, 1)}
+    assert tile.isdisjoint(other)
+
+    def code(point):
+        x, y, z = point
+        return (2 * x + 18 * y - 3 * z) % 52
+
+    tiles = (tile, other)
+    representatives = {code(point): (i, point) for i, part in enumerate(tiles) for point in part}
+    assert set(representatives) == set(range(52))
+
+    def owner(point):
+        i, rep = representatives[code(point)]
+        return i, tuple(x - y for x, y in zip(point, rep))
+
+    surface, ctx = canvas(1210, 457)
+    line(ctx, ((448, 44), (448, 365)))
+    pair = {(x, -y - 1, z): shade for part, shade in ((tile, BLUE), (other, ORANGE))
+            for x, y, z in part}
+    draw_voxels(ctx, pair, projection(pair, (220, 196), 48))
+    text(ctx, "The point-reflected pair", 220, 401, 23, INK, bold=True)
+
+    # Mark the same column in two adjacent layers of the full tiling.
+    size, top = 45, 52
+    colors = (BLUE[2], ORANGE[2])
+    for z, left in ((0, 481), (1, 850)):
+        for x, y in product(range(-1, 6), repeat=2):
+            i, shift = owner((x, y, z))
+            shade = colors[i] if shift == (0, 0, 0) else ("#DDE9F0", "#F1E5D9")[i]
+            px, py = left + (x + 1) * size, top + (5 - y) * size
+            square(ctx, px, py, size, shade)
+            if owner((x - 1, y, z)) != (i, shift):
+                line(ctx, ((px, py), (px, py + size)), INK, 1.8, .65)
+            if owner((x, y + 1, z)) != (i, shift):
+                line(ctx, ((px, py), (px + size, py)), INK, 1.8, .65)
+        ctx.rectangle(left + 3 * size + 3, top + 3 * size + 3, size - 6, size - 6)
+        color(ctx, INK)
+        ctx.set_line_width(2.4)
+        ctx.stroke()
+        centre = left + 7 * size / 2
+        text(ctx, f"Layer z = {z}", centre, 401, 23, INK, bold=True)
+        text(ctx, ("Blue fills amber’s dent", "Amber fills blue’s dent")[z], centre, 431, 18, MUTED)
+
+    surface.write_to_png(str(HERE / "edge-cut-tiling.png"))
+
+
 if __name__ == "__main__":
     variants()
     corner_tiling()
+    edge_tiling()

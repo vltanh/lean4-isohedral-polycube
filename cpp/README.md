@@ -175,11 +175,22 @@ origin of that neighboring copy fills the missing corner.
 
 ### The edge cuts
 
-For the edge-centre cut, use translations with $2x+18y-3z\equiv0\pmod{52}$.
-The input tile and its image under $p\mapsto(-1,2,3)-p$ cover complementary
-sets of residues. The point reflection exchanges the two copies, giving
-an isohedral tiling. Removing both that edge centre and its adjacent
-corner gives a translational tiling using $x-8y-11z\bmod 25$.
+Reflect the edge-cut cube through the point $(2,2,1/2)$ to place its
+neighbor. The bounding boxes share the voxel positions $(2,2,0)$ and
+$(2,2,1)$. The original cube has the lower voxel, and the reflected cube
+has the upper voxel. Each fills the other's dent.
+
+![A point-reflected pair of edge-cut cubes and two layers of their tiling, marking where the cubes fill each other's dents.](../docs/figures/edge-cut-tiling.png)
+
+Repeat the pair by all integer translations of residue zero under
+$r(x,y,z)=2x+18y-3z\bmod 52$. The blue cube occupies $26$ distinct residues.
+Point reflection sends each residue $a$ to $25-a$, and the resulting set
+of $26$ residues is the complement of the blue set. Each lattice coset
+therefore has one voxel in the pair. The point reflection exchanges the
+copies and preserves the tiling.
+
+Removing both the edge centre and its adjacent corner gives a translational
+tiling using $x-8y-11z\bmod 25$.
 
 ### The face dent and the sealed cavity
 

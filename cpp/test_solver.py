@@ -145,6 +145,9 @@ assert matrix(result["representatives"][1]["orientation"]) == ((-1, 0, 0), (0, -
 edge_residues = {(2 * x + 18 * y - 3 * z) % 52 for x, y, z in edge_cut}
 assert len(edge_residues) == len(edge_cut)
 assert edge_residues == set(range(52)) - {(25 - r) % 52 for r in edge_residues}
+edge_pair = {subtract((4, 4, 1), p) for p in edge_cut}
+assert (2, 2, 1) in edge_pair and (2, 2, 0) not in edge_pair
+assert edge_pair.isdisjoint(map(tuple, edge_cut))
 corner_edge_cut = json.loads((HERE / "examples/cube-corner-edge-cut.json").read_text())
 check_grid_witness(corner_edge_cut, solve(corner_edge_cut))
 assert {(x - 8 * y - 11 * z) % 25 for x, y, z in corner_edge_cut} == set(range(25))
