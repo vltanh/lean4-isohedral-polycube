@@ -102,6 +102,10 @@ check_grid_witness(ring, result)
 assert matrix(result["basis"]) == ((4, 0, 0), (0, 3, 0), (0, 0, 2))
 assert matrix(result["representatives"][1]["orientation"]) == ((-1, 0, 0), (0, 1, 0), (0, 0, -1))
 
+vlta = json.loads((HERE / "examples/vlta.json").read_text())
+check_grid_witness(vlta, solve(vlta))
+assert {(x % 2, y, z) for x, y, z in vlta} == set(product(range(2), range(23), range(7)))
+
 ell = [[0, 0, 0], [1, 0, 0], [0, 1, 0]]
 check_grid_witness(ell, solve(ell))
 far_from_origin = [[10**40, -10**40, -1], [10**40, -10**40, 0]]

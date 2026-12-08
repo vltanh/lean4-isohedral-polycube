@@ -74,6 +74,27 @@ cpp/isohedral-polycube cpp/examples/polycube-with-hole.json
 
 [Example input](examples/polycube-with-hole.json) · [Figure source](../docs/figures/polycube-with-hole.py)
 
+## VLTA in relief
+
+The top face spells **VLTA** in raised cubes. The corresponding recesses on
+the underside fit the raised cubes of the copy below. At each position in the
+$23\times7$ footprint, the tile contains two consecutive unit cubes along the
+first coordinate axis. A letter shifts that pair up by one cube. The middle
+layer spans the footprint and connects the whole tile.
+
+Each pair covers both residue classes modulo 2 in the first coordinate.
+Translating by the periods $(2,0,0)$, $(0,23,0)$ and $(0,0,7)$ covers space
+without overlapping interiors. The translations carry every copy to every
+other copy.
+
+![The VLTA voxel pattern, the embossed tile, and a cross-section of two copies stacked together.](../docs/figures/vlta-polycube.png)
+
+```sh
+cpp/isohedral-polycube cpp/examples/vlta.json
+```
+
+[Example input](examples/vlta.json) · [Figure and voxel generator](../docs/figures/vlta-polycube.py)
+
 ## Search
 
 The solver first checks for a sealed unit cavity, boxes filled by a tile or
