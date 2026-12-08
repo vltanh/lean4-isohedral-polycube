@@ -38,8 +38,7 @@ hole with a peg. [Illustrated example](cpp/README.md#a-polycube-with-a-through-h
 
 [Seven-cube star](cpp/README.md#the-seven-cube-star) ·
 [Quarter-turn tile](cpp/README.md#the-quarter-turn-tile) ·
-[Cube cuts and cavities](cpp/README.md#cuts-and-cavities-in-a-cube) ·
-[Polycubes that cannot tile](cpp/README.md#polycubes-that-cannot-tile)
+[Cube cuts and cavities](cpp/README.md#cuts-and-cavities-in-a-cube)
 
 ## Definitions
 

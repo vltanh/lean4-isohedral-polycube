@@ -234,31 +234,6 @@ copies outside the forced patch. [Clipped cube input](examples/clipped-cube.json
 
 [Figure source](../docs/figures/cube-variants.py)
 
-## Polycubes that cannot tile
-
-### A square pipe with open ends
-
-Remove the axial column from a $3\times3\times4$ brick. The pipe has an
-open channel of width one and length four. A unit cube that covers the
-channel midpoint stays between the ends because its diameter $\sqrt3$ is
-less than the distance $2$ to either end. The walls confine the cube to the
-unit square cross-section. A unit cube has width at least one in each
-direction, with equality only along its edge directions. The channel
-therefore forces the covering cube to align with the pipe.
-
-Every voxel of a pipe has face neighbors along two perpendicular axes,
-including one in its ring and one along its length. At least one of the
-neighbors of the covering cube points across the channel, where it overlaps
-a wall. The same argument applies to arbitrarily rotated or reflected copies.
-
-![A square pipe and a midpoint cross-section with the forced neighboring cube overlapping a wall.](../docs/figures/square-pipe.png)
-
-[Pipe input](examples/square-pipe.json) · [Figure source](../docs/figures/square-pipe.py)
-
-```sh
-cpp/isohedral-polycube cpp/examples/square-pipe.json
-```
-
 ## Search
 
 The solver checks whether a subgroup of the box symmetries moves the tile
