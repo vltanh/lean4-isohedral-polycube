@@ -11,8 +11,8 @@ For prescribed Euclidean placements and a nonsingular translation basis, test th
 half-open lattice cell and a bounded list of relative integer offsets. The first
 theorem characterizes when the entire orbit covers space with disjoint interiors.
 The second uses an explicit action on representatives to obtain transitivity.
-The final theorem justifies testing intersections of strict voxel interiors for
-two rigid placements, even when adjacent closed voxels share a face.
+The remaining statements justify strict-voxel intersection tests, bound radii and
+coordinate boxes, and give a minimum length for translations in any packing.
 -/
 noncomputable section
 
@@ -37,6 +37,18 @@ def centre (s : Finset Z3) : V := WithLp.toLp 2
 
 /-- The union of the closed unit voxels translated by the negative of their common centroid. -/
 def shape (s : Finset Z3) : Set V := {x | ∃ c ∈ s, x + centre s ∈ cube c}
+
+/-- Two lattice cells share a whole square face if their centres differ by one along exactly one
+coordinate. -/
+def adjacent (a b : Z3) : Prop := ∃ k : Axis,
+  |a k - b k| = 1 ∧ ∀ j, j ≠ k → a j = b j
+
+/-- A nonempty finite set of voxel centres connected by paths through shared faces. -/
+structure Polycube where
+  cells : Finset Z3
+  nonempty : cells.Nonempty
+  connected : ∀ a b : {z // z ∈ cells},
+    Relation.ReflTransGen (fun x y : {z // z ∈ cells} => adjacent x.1 y.1) a b
 
 /-- There is a covering family with pairwise disjoint interiors and distinguished tile P. For every
 tile, a Euclidean symmetry permutes the whole family and sends P to that tile. -/
@@ -154,4 +166,28 @@ theorem rigid_disjoint_openVoxels_iff (s t : Finset Z3) (g h : Rigid) :
   sorry
 
 end Search
+/-- In a face-connected n-voxel union centred at the mean of its cell
+centres, each point has Euclidean norm at most 2n. -/
+theorem Polycube.shape_norm_le (P : Polycube) {x : V} (hx : x ∈ shape P.cells) :
+    ‖x‖ ≤ 2*(P.cells.card : ℝ) := by
+  sorry
+
+/-- The two matrix Frobenius bounds and the bounds on representative origins
+already imply every coordinate estimate needed for the finite shift search. -/
+theorem Frame.bounds_of_frobenius {q : ℕ} (F : Frame q) (P : Polycube)
+    (basis : (∑ j : Axis, ‖F.basis (EuclideanSpace.single j (1 : ℝ))‖^2) ≤ (1000*(P.cells.card : ℝ))^2)
+    (inverse : (∑ j : Axis, ‖F.basis.symm (EuclideanSpace.single j (1 : ℝ))‖^2) ≤ 10^2)
+    (moves : ∀ i, ‖F.move i 0‖ ≤ 2000*(P.cells.card : ℝ)) :
+    F.Bounds (shape P.cells) P.cells.card := by
+  sorry
+
+/-- In any interior-disjoint packing, every nonzero translation that carries
+the specified polycube to a member of the packing has length at least one.
+The collection need not already have a lattice or a transitive symmetry group. -/
+theorem tiling_translation_minimum (P : Polycube) {ι : Type*} (T : ι → Set V)
+    (base : ι) (hb : T base = shape P.cells)
+    (pack : ∀ i j, i ≠ j → Disjoint (interior (T i)) (interior (T j)))
+    (v : V) (hv : v ≠ 0) (image : ∃ j, T j = translate v (T base)) : 1 ≤ ‖v‖ := by
+  sorry
+
 end IsohedralPolycube

@@ -1,3 +1,4 @@
 module
 
-public import IsohedralPolycube.Recognition
+public import IsohedralPolycube.CrystalDecision
+public import IsohedralPolycube.TranslationMinimum

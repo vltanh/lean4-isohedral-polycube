@@ -5,14 +5,13 @@ public import Mathlib
 @[expose] public section
 
 /-!
-# Conditional polynomial-time recognition of isohedral polycubes
+# Exact search for bounded isohedral crystals
 
-The input is a list of distinct integer cells of a face-connected polycube. The
-target charges steps of a binary single-tape Turing machine on a prefix encoding.
-Both statements have explicit hypotheses. Three concern extraction of bounded
-crystallographic data and the meaning of the generated real formula. The final
-statement also assumes a bounded real decision procedure and a compiler bound.
-The definitions below fix the search, encoding, and machine in those hypotheses.
+The input is a duplicate-free list of cells representing a face-connected polycube.
+The constructed real sentence holds exactly when a bounded crystal exists, and every
+positive instance supplies an actual Euclidean tiling. To cover all tilings the last
+two theorems assume bounded frame extraction. The polynomial-time claim additionally
+assumes real decision and compilation bounds for an explicit binary Turing machine.
 -/
 noncomputable section
 
@@ -348,7 +347,6 @@ structure Crystal (P : Polycube) where
   q : ℕ
   small : q ≤ 48
   f : Frame q
-  bounds : f.Bounds (shape P.cells) P.cells.card
   table : f.ActionTable (shape P.cells)
   covers : ∀ x, ∃ j, x ∈ f.tile (shape P.cells) j
   packs : ∀ u v, u ≠ v → Disjoint (interior (f.tile (shape P.cells) u))
@@ -362,29 +360,6 @@ structure Crystal (P : Polycube) where
 covolume, representatives and action. This is an explicit geometric hypothesis. -/
 def FrameExtraction : Prop :=
   ∀ P : Polycube, HasIsohedralTiling (shape P.cells) → Nonempty (Crystal P)
-
-/-- Every true positive-q search branch for a valid voxel list yields a frame with the specified
-coordinate bounds, action table and bounded coverage and packing checks. -/
-def BranchSoundness : Prop :=
-  ∀ (P : Polycube) (s : List Z3), s.Nodup → s.toFinset = P.cells →
-    ∀ q : ℕ, 0 < q → (Search.branch s q).TrueAt (fun _ => 0) →
-      ∃ F : Frame q, F.Bounds (shape P.cells) P.cells.card ∧
-        Nonempty (F.ActionTable (shape P.cells)) ∧ F.LocalChecks (shape P.cells) P.cells.card
-
-/-- Given a bounded crystallographic presentation and its local checks, the corresponding branch of
-the real search sentence is true on the valid voxel list. -/
-def BranchCompleteness : Prop :=
-  ∀ (P : Polycube) (s : List Z3), s.Nodup → s.toFinset = P.cells →
-    ∀ C : Crystal P, C.f.LocalChecks (shape P.cells) P.cells.card →
-      (Search.branch s C.q).TrueAt (fun _ => 0)
-
-/-- Assuming frame extraction and both directions of branch interpretation, the real sentence for a
-valid voxel list is true exactly when the polycube tiles isohedrally. -/
-theorem sentence_correct_of_bridges (extract : FrameExtraction) (decode : BranchSoundness)
-    (encode : BranchCompleteness) (P : Polycube) (s : List Z3) (hs : s.Nodup)
-    (hc : s.toFinset = P.cells) :
-    (Search.sentence s).TrueAt (fun _ => 0) ↔ HasIsohedralTiling (shape P.cells) := by
-  sorry
 
 /-- A finite binary string, used for the inputs of the machine model. -/
 abbrev Word := List Bool
@@ -493,10 +468,138 @@ def PolynomialIsohedralRecognition : Prop :=
         answer m (voxelsCode s) (C*((voxelsCode s).length+1)^k) = some b ∧
         (b=true ↔ HasIsohedralTiling (shape P.cells))
 
-/-- Assuming the three geometric bridges, bounded real decision and polynomial-time compilation, one
-polynomial-time machine recognizes every valid voxel list. -/
-theorem polynomialIsohedralRecognition_of_bridges
-    (extract : FrameExtraction) (decode : BranchSoundness) (encode : BranchCompleteness)
+namespace Search
+
+/-- The Euclidean point obtained by evaluating all three symbolic coordinates. -/
+noncomputable def numericPoint (v : ℕ → ℝ) (x : Vec) : V :=
+  WithLp.toLp 2 (fun k => (x k).val v)
+
+/-- Evaluate the entries of a symbolic matrix at a real assignment. -/
+def coefficients (v : ℕ → ℝ) (a : Mat) : Axis → Axis → ℝ :=
+  fun i j => (a i j).val v
+
+/-- Apply a real three-by-three matrix to a Euclidean vector by its three row sums. -/
+def matPoint (a : Axis → Axis → ℝ) (x : V) : V := WithLp.toLp 2 fun i =>
+  a i 0 * x 0 + (a i 1 * x 1 + a i 2 * x 2)
+
+/-- Invert the affine placement using the transposed stored rotation and stored translation. -/
+def inversePlacement (v : ℕ → ℝ) (i : ℕ) (x : V) : V :=
+  matPoint (coefficients v (tr (rotVars i))) (x - numericPoint v (offsetVars i))
+
+/-- The coefficient blocks represent the supplied frame precisely when their
+basis, inverse basis and inverse rigid placements agree on every vector. This
+condition is independent of all voxel sets, tiling predicates and search tests. -/
+structure FrameCoordinates {q : ℕ} (F : Frame q) (v : ℕ → ℝ) : Prop where
+  basis : ∀ x : V, matPoint (coefficients v basisVars) x = F.basis x
+  inverse : ∀ x : V, matPoint (coefficients v inverseVars) x = F.basis.symm x
+  placements : ∀ (i : Fin q) (x : V), inversePlacement v i.val x = (F.move i).symm x
+
+/-- Formula clauses involving only the basis, representative isometries and
+their normalisation of the lattice. No test of a spatial point occurs here. -/
+def MatrixTests (s : List Z3) (q : ℕ) (v : ℕ → ℝ) : Prop :=
+  (eqId inverseVars basisVars).TrueAt v ∧
+  (both (frobenius basisVars (1000*(s.length : ℚ))) (frobenius inverseVars 10)).TrueAt v ∧
+  (detTest ((q : ℚ)*(s.length : ℚ))).TrueAt v ∧ baseTest.TrueAt v ∧
+  (allF (List.range q) (rigidTest s.length)).TrueAt v ∧
+  (latticeTest q (shifts (200000*s.length))).TrueAt v
+
+/-- The two implemented point-quantified search clauses characterize the
+indexed orbit of a represented frame, globally, under its radius bounds. -/
+theorem spatialTests_iff_global {q : ℕ} (F : Frame q) (v : ℕ → ℝ)
+    (coords : FrameCoordinates F v) (s : List Z3) (hs : s.Nodup)
+    (bounds : F.Bounds (shape s.toFinset) s.length) :
+    ((coverTest s q (shifts (200000*s.length))).TrueAt v ∧
+      (packTest s q (shifts (200000*s.length))).TrueAt v) ↔
+      (∀ x, ∃ t, x ∈ F.tile (shape s.toFinset) t) ∧
+      (∀ t u, t ≠ u → Disjoint (interior (F.tile (shape s.toFinset) t))
+        (interior (F.tile (shape s.toFinset) u))) := by
+  sorry
+
+/-- Interpreting the implemented action clause gives one permutation for each
+rigid representative and one shift for each entire image tile. Both choices
+precede the universal point test. This holds for any proposed shift list. -/
+theorem actionTest_iff_images {q : ℕ} (F : Frame q) (v : ℕ → ℝ)
+    (coords : FrameCoordinates F v) (s : List Z3) (hs : s.Nodup) (sh : List Z3) :
+    (actionTest s q sh).TrueAt v ↔
+      ∀ i : Fin q, ∃ σ : Equiv.Perm (Fin q), ∀ j : Fin q, ∃ z ∈ sh,
+        F.move i '' F.rep (shape s.toFinset) j = F.tile (shape s.toFinset) (σ j,z) := by
+  sorry
+
+end Search
+
+/-- Renumber the representatives of a lattice orbit by a permutation. -/
+def Frame.reindex {q : ℕ} (F : Frame q) (e : Equiv.Perm (Fin q)) : Frame q where
+  basis := F.basis
+  move := fun i => F.move (e i)
+  base := e.symm F.base
+  base_move := by simp [F.base_move]
+
+/-- Decode only matrices from the matrix tests. The resulting frame has the
+stated numerical bounds and its rotations act by integral lattice automorphisms. -/
+def MatrixDecoding : Prop :=
+  ∀ (P : Polycube) (s : List Z3), s.Nodup → s.toFinset = P.cells →
+    ∀ (q : ℕ), 0 < q → ∀ v : ℕ → ℝ, MatrixTests s q v →
+    ∃ F : Frame q, FrameCoordinates F v ∧
+      (∑ j : Axis, ‖F.basis (EuclideanSpace.single j (1 : ℝ))‖^2) ≤ (1000*(P.cells.card : ℝ))^2 ∧
+      (∑ j : Axis, ‖F.basis.symm (EuclideanSpace.single j (1 : ℝ))‖^2) ≤ (10 : ℝ)^2 ∧
+      (∀ i, ‖F.move i 0‖ ≤ 2000*(P.cells.card : ℝ)) ∧
+      ∀ i : Fin q, ∃ a : Z3 ≃+ Z3,
+        ∀ x z, F.move i (x + F.shift z) = F.move i x + F.shift (a z)
+
+/-- Encode the matrices of a crystal, after renumbering representatives, into
+the finite prefix of coefficient variables. Only the matrix tests are required. -/
+def MatrixEncoding : Prop :=
+  ∀ (P : Polycube) (s : List Z3), s.Nodup → s.toFinset = P.cells →
+    ∀ C : Crystal P, ∃ (e : Equiv.Perm (Fin C.q)) (w : ℕ → ℝ),
+      (∀ k, pointStart C.q ≤ k → w k = 0) ∧ MatrixTests s C.q w ∧
+        FrameCoordinates (C.f.reindex e) w
+
+/-- The correction vector of every representative product lies in the search
+box. Evaluating the tile equality at one point bounds its physical shift by
+6004n in each coordinate, and the inverse-basis estimate gives 180120n. -/
+theorem Crystal.correction_small {P : Polycube} (C : Crystal P) (i j : Fin C.q) :
+    Frame.Small P.cells.card (C.table.correction i j) := by
+  sorry
+
+/-- Every satisfying assignment for the matrix-only tests decodes into a
+Euclidean lattice basis and rigid placements. The column witnesses act by
+automorphisms of the integer lattice, including orientation-reversing ones. -/
+theorem matrixDecoding : MatrixDecoding := by
+  sorry
+
+/-- Every bounded crystal supplies all coefficients in the actual matrix
+formula. Permuting the base to index zero makes its translation and linear
+part equal to zero and the identity. All integer column images are inside the
+enumerated shift box. -/
+theorem matrixEncoding : MatrixEncoding := by
+  sorry
+
+/-- A branch satisfying the implemented search formula supplies all geometric
+data for an actual isohedral tiling. No crystal extraction or algorithmic
+decision theorem is required in this direction. -/
+theorem sentence_sound (P : Polycube) (s : List Z3) (hs : s.Nodup) (hc : s.toFinset = P.cells) :
+    (Search.sentence s).TrueAt (fun _ => 0) → HasIsohedralTiling (shape P.cells) := by
+  sorry
+
+/-- The constructed sentence holds exactly when the polycube admits a bounded
+crystallographic presentation with the prescribed determinant and norm bounds.
+This equivalence has no geometric extraction or complexity hypothesis. -/
+theorem sentence_iff_bounded_crystal (P : Polycube) (s : List Z3) (hs : s.Nodup)
+    (hc : s.toFinset = P.cells) :
+    (Search.sentence s).TrueAt (fun _ => 0) ↔ Nonempty (Crystal P) := by
+  sorry
+
+/-- On arbitrary face-connected polycubes, extraction of a bounded crystal is
+the only geometric hypothesis for equivalence with the implemented sentence. -/
+theorem sentence_correct_of_extraction (extract : FrameExtraction)
+    (P : Polycube) (s : List Z3) (hs : s.Nodup) (hc : s.toFinset = P.cells) :
+    (Search.sentence s).TrueAt (fun _ => 0) ↔ HasIsohedralTiling (shape P.cells) := by
+  sorry
+
+/-- A single binary Turing machine recognizes unrestricted isohedral tilings
+in polynomial time if bounded frame extraction, bounded real decision, and
+polynomial-time compilation into the explicit formula all hold. -/
+theorem polynomialRecognition_of_extraction (extract : FrameExtraction)
     (decision : BoundedRealDecision) (compiler : CompilerBound) : PolynomialIsohedralRecognition := by
   sorry
 

@@ -4,7 +4,10 @@
   "theorem_names": [
     "IsohedralPolycube.Frame.indexedChecks_iff_cover_pack",
     "IsohedralPolycube.Frame.indexedChecks_isohedral",
-    "IsohedralPolycube.Search.rigid_disjoint_openVoxels_iff"
+    "IsohedralPolycube.Search.rigid_disjoint_openVoxels_iff",
+    "IsohedralPolycube.Polycube.shape_norm_le",
+    "IsohedralPolycube.Frame.bounds_of_frobenius",
+    "IsohedralPolycube.tiling_translation_minimum"
   ],
   "definition_names": [],
   "permitted_axioms": [

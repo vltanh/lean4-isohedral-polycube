@@ -1,5 +1,6 @@
 module
 
+public import IsohedralPolycube.FrameBounds
 public import IsohedralPolycube.Bounds
 public import IsohedralPolycube.VoxelPacking
 
@@ -14,7 +15,6 @@ structure Crystal (P : Polycube) where
   q : ℕ
   small : q ≤ 48
   f : Frame q
-  bounds : f.Bounds (shape P.cells) P.cells.card
   table : f.ActionTable (shape P.cells)
   covers : ∀ x, ∃ j, x ∈ f.tile (shape P.cells) j
   packs : ∀ u v, u ≠ v → Disjoint (interior (f.tile (shape P.cells) u))
@@ -23,6 +23,56 @@ structure Crystal (P : Polycube) where
   basis_frobenius : (∑ j : Axis, ‖f.basis (EuclideanSpace.single j (1 : ℝ))‖^2) ≤ (1000*(P.cells.card : ℝ))^2
   inverse_frobenius : (∑ j : Axis, ‖f.basis.symm (EuclideanSpace.single j (1 : ℝ))‖^2) ≤ 10^2
   translations_bounded : ∀ i, ‖f.move i 0‖ ≤ 2000*(P.cells.card : ℝ)
+
+/-- The coordinate box bounds follow from connectivity, the Frobenius bounds,
+and the translations. They require no separate witness in the crystal. -/
+theorem Crystal.bounds {P : Polycube} (C : Crystal P) : C.f.Bounds (shape P.cells) P.cells.card :=
+  C.f.bounds_of_frobenius P C.basis_frobenius C.inverse_frobenius C.translations_bounded
+
+/-- The correction vector of every representative product lies in the search
+box. Evaluating the tile equality at one point bounds its physical shift by
+6004n in each coordinate, and the inverse-basis estimate gives 180120n. -/
+theorem Crystal.correction_small {P : Polycube} (C : Crystal P) (i j : Fin C.q) :
+    Frame.Small P.cells.card (C.table.correction i j) := by
+  obtain ⟨a,ha⟩ := P.nonempty
+  let p : V := zvec a - centre P.cells
+  have hp : p ∈ shape P.cells := by
+    refine ⟨a, ha, ?_⟩
+    change (zvec a - centre P.cells) + centre P.cells ∈ cube a
+    rw [sub_add_cancel]
+    intro k
+    change |(a k : ℝ) - (a k : ℝ)| ≤ 1/2
+    norm_num
+  have moveNorm (t : Fin C.q) (x : V) :
+      ‖C.f.move t x‖ ≤ ‖x‖ + 2000*(P.cells.card : ℝ) := by
+    have eqn : ‖C.f.move t x - C.f.move t 0‖ = ‖x‖ := by
+      simpa only [dist_eq_norm, sub_zero] using (C.f.move t).dist_eq x 0
+    calc
+      _ = ‖(C.f.move t x - C.f.move t 0) + C.f.move t 0‖ := by rw [sub_add_cancel]
+      _ ≤ ‖C.f.move t x - C.f.move t 0‖ + ‖C.f.move t 0‖ := norm_add_le _ _
+      _ ≤ _ := by rw [eqn]; exact add_le_add le_rfl (C.translations_bounded t)
+  let x := C.f.move i (C.f.move j p)
+  have hx : ‖x‖ ≤ 4002*(P.cells.card : ℝ) := by
+    change ‖C.f.move i (C.f.move j p)‖ ≤ _
+    linarith [moveNorm i (C.f.move j p), moveNorm j p, P.shape_norm_le hp]
+  let z := C.table.correction i j
+  have mem : x ∈ translate (C.f.shift z) (C.f.rep (shape P.cells) (C.table.perm i j)) := by
+    rw [← C.table.rep_image i j]
+    exact ⟨C.f.move j p, ⟨p, hp, rfl⟩, rfl⟩
+  obtain ⟨y,hy,he⟩ := mem
+  change y + C.f.shift z = x at he
+  have delta : C.f.shift z = x-y := by rw [← he]; abel
+  have coordBound (k : Axis) : |C.f.shift z k| ≤ 6004*(P.cells.card : ℝ) := by
+    rw [delta]
+    change |x k-y k| ≤ _
+    have ex : |x k| ≤ ‖x‖ := by simpa only [Real.norm_eq_abs] using PiLp.norm_apply_le x k
+    have tri := abs_sub_le (x k) 0 (y k)
+    simp only [sub_zero, zero_sub, abs_neg] at tri
+    linarith [C.bounds.rep_bound _ y hy k]
+  intro k
+  have H := C.bounds.inverse_bound z _ coordBound k
+  change |(z k : ℝ)| ≤ _
+  linarith [Nat.cast_nonneg (α := ℝ) P.cells.card]
 
 /-- The elementary three-dimensional part of the geometry-of-numbers bound.
 In a successively projected, size-reduced shortest basis, a projected lift has

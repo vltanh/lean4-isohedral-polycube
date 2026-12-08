@@ -1,30 +1,29 @@
 # Lean draft and proof scope
 
-The open recognition problem takes a nonempty face-connected polycube given as a duplicate-free list of integer voxel centres. It allows arbitrary Euclidean isometries, including reflections, and partial face contacts. The target asks for one binary Turing machine with a polynomial time bound in the encoded bit length, correct on every such input. Its exact Lean statement is the proposition `PolynomialIsohedralRecognition`. The manuscript proposes a proof. The draft provides proof terms for the following component results and an implication to the target.
+For a valid explicit voxel list, the constructed real sentence is equivalent to existence of a bounded crystal. A crystal is a tile-transitive lattice orbit with at most 48 rigid representatives, the prescribed covolume, and explicit basis and translation bounds. Every satisfying assignment yields an actual tiling of three-space. Every bounded crystal supplies a satisfying assignment. Neither implication assumes a spatial or matrix interpretation theorem. The draft permits reflections and partial-face contacts. [Exact theorem](IsohedralPolycube/CrystalDecision.lean) · [Statement](RecognitionChallenge.lean)
 
-| Comparator configuration | Theorems with draft proof terms | Mathematical content |
-| --- | --- | --- |
-| [Geometry](comparator.json) | `Frame.indexedChecks_iff_cover_pack`, `Frame.indexedChecks_isohedral` | For a prescribed lattice basis, rigid representatives and supplied bounds, coverage on the half-open cell and packing over offsets in the coordinate box of radius 200000n characterize global coverage and packing. A supplied action table gives transitivity. |
-| [Geometry](comparator.json) | `Search.rigid_disjoint_openVoxels_iff` | For any two finite voxel unions and any two rigid placements, a pair of strict voxel interiors intersect exactly when the interiors of the whole sets intersect. Internal shared faces are allowed. |
-| [Search encoding](search-comparator.json) | `Search.syntax_bounds`, `Search.shifts_length` | The constructed formula has maximum variable identifier at most 596, atomic polynomial degree at most 10 and quantifier depth at most 597. The length of the integer shift list is exactly (2m+1)³. |
-| [Conditional recognition](recognition-comparator.json) | `sentence_correct_of_bridges`, `polynomialIsohedralRecognition_of_bridges` | The first theorem derives equivalence of formula truth and existence of a tiling from three geometric premises. The second derives the recognition target with two additional machine-complexity premises. |
-
-All names in the table have the prefix `IsohedralPolycube.`. Coverage still quantifies over real points in the fundamental cell. The frame bounds and the transport equation for the action also contain universal hypotheses. A checked verifier for finite certificate data would need additional proofs interpreting those hypotheses. The finite shift bound counts integer offsets.
-
-## What remains for unconditional recognition
-
-| Lean proposition | Proof still needed |
+| Comparator configuration | Results |
 | --- | --- |
-| `FrameExtraction` | Extract a bounded translation lattice, at most 48 representatives, the covolume and a compatible action from an arbitrary isohedral tiling. This includes the crystallographic group and lattice-reduction arguments. |
-| `BranchSoundness` | Construct an admissible frame, coordinate bounds, global action and local checks from a satisfying valuation for a branch. The closed/open membership and rigid voxel packing lemmas supply part of this step. |
-| `BranchCompleteness` | Convert an extracted crystal into a satisfying valuation, with one representative permutation and a single integer correction valid on each entire tile. |
-| `BoundedRealDecision` | Realize quantitative real decision for the specified bounded formulas as a polynomial-time machine on their binary encodings. |
-| `CompilerBound` | Establish polynomial-time precomposition with the concrete voxel-to-formula map in the stated tape model, accounting for rational bit lengths, output length and simulation costs. |
+| [Geometry](comparator.json) | The radius of an n-voxel connected shape is at most 2n about its centroid. Frobenius and translation bounds give the coordinate estimates needed to test one lattice cell. Bounded tests characterize global coverage and packing, a compatible action yields transitivity, and strict voxel packing is equivalent to whole-tile interior packing. In any interior-disjoint packing, a nonzero translation taking the base polycube to a member has length at least one. |
+| [Search syntax](search-comparator.json) | The concrete formula uses identifiers at most 596, degree at most 10, and quantifier depth at most 597. A shift box of radius m contains exactly (2m+1)³ listed triples. |
+| [Semantics and recognition](recognition-comparator.json) | Encoding and decoding of matrices, exact spatial coverage/packing and whole-tile action tests, bounded correction vectors, soundness for arbitrary tilings, exact equivalence for bounded crystals, and the two conditional unrestricted results. |
 
-These five propositions occur as hypotheses of the conditional theorems. Their definitions contain no proof assumptions or custom axioms. The [manuscript](paper/isohedral-polycubes.md) describes a route to each. The full result is a promise problem on valid voxel lists. The manuscript's extension to lists of exposed faces is informal.
+## The two directions
 
-## Checking the draft
+**From an assignment to a tiling.** A left-inverse matrix gives a genuine basis. Orthogonal matrices give rigid placements. For a rotation Q and basis B, the three integer column witnesses form a matrix M with QB=BM. Taking determinants gives det(M)=det(Q)=±1, so the integer map is a lattice automorphism. The action test chooses one permutation per placement and one shift for each entire tile; the universal test point comes after those choices. Disjoint interiors force the base representative to have the correct index and zero correction. The cover and pack tests then give a tile-transitive orbit. The determinant test supplies the required covolume. [Matrix decoding](IsohedralPolycube/MatrixDecoding.lean) · [Spatial clauses](IsohedralPolycube/SpatialSemantics.lean) · [Orbit reconstruction](IsohedralPolycube/MatrixReduction.lean)
 
-The three statement modules import Mathlib independently. Each configuration uses `Solution.lean`, whose project imports lead to proof implementations independent of those statement modules. The intentional proof placeholders occur only in the three statement modules. Every Challenge definition has a mathematical docstring. The conditional recognition statement occupies 503 lines because it includes the search formula, input encodings and machine semantics. This exceeds Palomar’s 300-line advisory threshold and stays within its 1,000-line limit. The proof sources use Mathlib and ordinary Lean tactics. The project pins the Lean toolchain, Mathlib and transitive packages. [Lake configuration](lakefile.toml) · [Dependency lock](lake-manifest.json) · [Formalization metadata](formalization.yaml)
+**From a bounded crystal to an assignment.** Renumber the base representative as index zero and write the basis, inverse, linear isometries and translations into disjoint variable blocks. Norm bounds put all transported basis columns inside the enumerated box. Their action on entire representative tiles also has bounded correction vectors: the physical shift is at most 6004n in each coordinate, hence the integer vector is at most 180120n, inside the specified radius 200000n. The original crystal supplies coverage, packing, and all tested tile identities. [Matrix encoding](IsohedralPolycube/MatrixEncoding.lean) · [Bounding the geometry](IsohedralPolycube/FrameBounds.lean) · [Bounded corrections](IsohedralPolycube/Recognition.lean)
 
-For a kernel check, run `lake build` with the pinned toolchain and run Comparator separately with each configuration above. Compilation, Comparator, and Palomar review are pending for this draft.
+## Remaining obligations for unrestricted polynomial-time recognition
+
+| Hypothesis | Remaining proof |
+| --- | --- |
+| `FrameExtraction` | Extract a bounded crystal from an arbitrary isohedral tiling. This includes a rank-three translation lattice, at most 48 representatives, the covolume, and a suitable reduced basis. |
+| `BoundedRealDecision` | Implement quantitative real decision for the bounded formulas with polynomial running time on the specified binary tape. |
+| `CompilerBound` | Implement polynomial-time precomposition with the actual voxel-to-formula map, including the cost of rational coefficients, output length, and machine simulation. |
+
+Only the first hypothesis occurs in the unrestricted geometric equivalence. All three occur in the polynomial-time theorem. The input promise requires a duplicate-free list of the cells of a nonempty face-connected polycube. The exposed-face input extension in the manuscript is informal. [Companion manuscript](paper/isohedral-polycubes.md)
+
+## Verification status
+
+The three independent statement modules import Mathlib. Together they contain 17 deliberate theorem placeholders. Their solution modules have draft proof terms with zero placeholders. Static checks compare the signatures, definition bodies, dependency lock and metadata schema. The semantic statement file occupies 606 lines, above Palomar’s 300-line advisory and within its 1,000-line limit. Lean compilation, Comparator and independent review are pending. [Project configuration](lakefile.toml) · [Formalization metadata](formalization.yaml)

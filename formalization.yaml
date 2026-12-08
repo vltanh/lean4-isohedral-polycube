@@ -2,15 +2,15 @@ version: "v0.4"
 project:
   name: "Bounded lattice tests and a conditional reduction for isohedral polycube recognition"
   description: >-
-    A lattice frame prescribes finitely many rigid representatives in Euclidean three-space.
-    Under explicit bounds, coverage of its fundamental cell and packing at bounded integer
-    offsets characterize global coverage and packing of its orbit. A compatible action on the
-    representatives gives an isohedral tiling. For any two rigidly placed finite voxel unions,
-    packing their interiors is equivalent to packing the open voxels. A second group of
-    results bounds the syntax of a real search sentence and counts its integer offsets.
-    End-to-end polynomial-time recognition on valid explicit voxel lists is conditional on
-    frame extraction, soundness and completeness of the formula, bounded real decision,
-    and polynomial-time compilation.
+    An explicit real first-order sentence is equivalent to the existence of a bounded
+    crystallographic presentation of an isohedral polycube tiling. Its truth implies a
+    tile-transitive tiling of Euclidean three-space with no extraction hypothesis.
+    Proof terms decode orthogonal placements and integral lattice automorphisms, and
+    encode every bounded crystal back into the actual coefficient variables. The
+    input lists the voxels of a nonempty face-connected polycube. Arbitrary Euclidean
+    tiling existence is equivalent to the formula under one remaining geometric
+    premise, extraction of a bounded crystal. The polynomial-time Turing machine
+    result additionally assumes bounded real decision and polynomial-time compilation.
   authors: ["The-Anh Vu-Le"]
   license: "Apache-2.0"
   responsible_maintainers: ["The-Anh Vu-Le"]
@@ -41,11 +41,12 @@ sources:
 related_formalizations: []
 status:
   scope: >-
-    The geometry and encoding configurations compare five results, and the recognition configuration
-    compares two conditional implications. Draft proof terms have zero placeholders in the Solution
-    import closure. The three independent challenge modules have three, two and two statement
-    placeholders, respectively. The five named premises of unrestricted recognition are open.
-    Compilation and Comparator verification are pending.
+    Six geometry results, two syntax and offset results, and nine semantic and
+    recognition results have draft proofs. The two directions between bounded
+    crystals and formula truth are implemented. Unrestricted recognition still
+    requires three named propositions. All 17 intentional statement placeholders
+    are confined to the three independent challenge modules. Compilation and
+    Comparator verification are pending.
   sorry_count: 0
   sorry_in_definitions: 0
   axioms: []
@@ -59,10 +60,12 @@ automation:
   notes: "AI agents drafted and statically reviewed the statements and proof scripts."
 fidelity:
   divergences: >-
-    The geometric statements assume a bounded frame and, for transitivity, an action table.
-    Coverage is a universal condition on real points. The recognition result assumes five
-    named bridges. The machine theorem uses explicit voxel lists and excludes invalid
-    encodings from its correctness promise. The exposed-face extension is informal.
+    The unconditional equivalence concerns a bounded crystallographic presentation,
+    with unrestricted real placements and reflections. A positive formula always
+    yields a tiling. The reverse implication from arbitrary isohedral tilings
+    assumes FrameExtraction. The Turing result further assumes BoundedRealDecision
+    and CompilerBound. Correctness is a promise on valid voxel lists. The
+    exposed-face input model remains informal.
 review:
   status: "self-assessed, uncompiled"
   notes: "Statement scopes, dependencies and named hypotheses were examined at source level. Independent mathematical review and kernel verification are pending."
@@ -74,6 +77,16 @@ alignment:
     - {source: "Packing test for strict voxel interiors", lean: "IsohedralPolycube.Search.rigid_disjoint_openVoxels_iff", module: "Solution", status: "uncompiled draft"}
     - {source: "Search formula complexity", lean: "IsohedralPolycube.Search.syntax_bounds", module: "Solution", status: "uncompiled draft"}
     - {source: "Size of the bounded lattice search", lean: "IsohedralPolycube.Search.shifts_length", module: "Solution", status: "uncompiled draft"}
-    - {source: "Equivalence of the real formula and tiling existence", lean: "IsohedralPolycube.sentence_correct_of_bridges", module: "Solution", status: "conditional draft"}
-    - {source: "Polynomial-time recognition on explicit voxel lists", lean: "IsohedralPolycube.polynomialIsohedralRecognition_of_bridges", module: "Solution", status: "conditional draft"}
+    - {source: "Centroid radius for a connected polycube", lean: "IsohedralPolycube.Polycube.shape_norm_le", module: "Solution", status: "uncompiled draft"}
+    - {source: "Coordinate localization from numerical data", lean: "IsohedralPolycube.Frame.bounds_of_frobenius", module: "Solution", status: "uncompiled draft"}
+    - {source: "Meaning of both point clauses", lean: "IsohedralPolycube.Search.spatialTests_iff_global", module: "Solution", status: "uncompiled draft"}
+    - {source: "Meaning of the representative-action clause", lean: "IsohedralPolycube.Search.actionTest_iff_images", module: "Solution", status: "uncompiled draft"}
+    - {source: "Representative corrections lie in the enumerated box", lean: "IsohedralPolycube.Crystal.correction_small", module: "Solution", status: "uncompiled draft"}
+    - {source: "Decode all matrix coefficients", lean: "IsohedralPolycube.matrixDecoding", module: "Solution", status: "uncompiled draft"}
+    - {source: "Encode all matrix coefficients", lean: "IsohedralPolycube.matrixEncoding", module: "Solution", status: "uncompiled draft"}
+    - {source: "Every positive formula gives an isohedral tiling", lean: "IsohedralPolycube.sentence_sound", module: "Solution", status: "uncompiled draft"}
+    - {source: "Exact formula for bounded crystals", lean: "IsohedralPolycube.sentence_iff_bounded_crystal", module: "Solution", status: "uncompiled draft"}
+    - {source: "Formula for arbitrary tilings under extraction", lean: "IsohedralPolycube.sentence_correct_of_extraction", module: "Solution", status: "conditional draft"}
+    - {source: "Polynomial-time recognition under three hypotheses", lean: "IsohedralPolycube.polynomialRecognition_of_extraction", module: "Solution", status: "conditional draft"}
+    - {source: "Minimum translation distance in arbitrary packings", lean: "IsohedralPolycube.tiling_translation_minimum", module: "Solution", status: "uncompiled draft"}
 acknowledgements: "Lean, Mathlib and the Palomar submission template."

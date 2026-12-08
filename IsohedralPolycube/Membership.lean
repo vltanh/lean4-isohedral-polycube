@@ -25,7 +25,7 @@ private theorem list_sum_eq (s : List Z3) (j : Axis) (hs : s.Nodup) :
     obtain ⟨hz,ht⟩ := List.nodup_cons.mp hs
     simp [hz, ih ht]
 
-private theorem card_eq_length (s : List Z3) (hs : s.Nodup) :
+theorem card_eq_length (s : List Z3) (hs : s.Nodup) :
     s.toFinset.card = s.length := by
   induction s with
   | nil => simp
