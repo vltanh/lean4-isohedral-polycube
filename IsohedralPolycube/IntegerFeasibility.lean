@@ -52,7 +52,8 @@ theorem unfoldTerm_correct (t : Term) (v : Fin k → ℝ) :
     have h := congrArg (fun q : ℚ => (q : ℝ)) c.num_div_den
     have hn : (c.den : ℝ) ≠ 0 := by exact_mod_cast c.den_nz
     simp only [Rat.cast_div,Rat.cast_intCast,Rat.cast_natCast] at h
-    simp only [unfoldTerm,Expansion.numerator,positiveEval,MvPolynomial.eval₂Hom_C, Nat.castRingHom_apply,signed_nat,Term.val]
+    simp only [unfoldTerm, Expansion.numerator, positiveEval, MvPolynomial.eval₂Hom_C,
+      Nat.coe_castRingHom, signed_nat, Term.val]
     field_simp [hn] at h
     nlinarith only [h]
   | var j =>
@@ -62,7 +63,7 @@ theorem unfoldTerm_correct (t : Term) (v : Fin k → ℝ) :
     have A := ha.2; have B := hb.2
     simp only [Expansion.numerator,positiveEval] at A B
     simp only [unfoldTerm,Expansion.add,Expansion.numerator,positiveEval,map_add,map_mul,
-      MvPolynomial.eval₂Hom_C,Nat.castRingHom_apply,Nat.cast_mul,Term.val]
+      MvPolynomial.eval₂Hom_C, Nat.coe_castRingHom, Nat.cast_mul, Term.val]
     linear_combination ((unfoldTerm k b).den : ℝ)*A + ((unfoldTerm k a).den : ℝ)*B
   | mul a b ha hb =>
     refine ⟨Nat.mul_pos ha.1 hb.1,?_⟩
@@ -125,12 +126,17 @@ private theorem deg_mul (a b : NatPoly k) {M N : ℕ} (ha : a.totalDegree ≤ M)
   (MvPolynomial.totalDegree_mul _ _).trans (Nat.add_le_add ha hb)
 
 private theorem scale_degree (a : NatPoly k) (d : ℕ) : (a*MvPolynomial.C d).totalDegree ≤ a.totalDegree := by
-  simpa using MvPolynomial.totalDegree_mul a (MvPolynomial.C d)
+  simpa only [MvPolynomial.totalDegree_C, Nat.add_zero] using
+    MvPolynomial.totalDegree_mul a (MvPolynomial.C d)
 
 theorem expansion_degree_bound (k : ℕ) (t : Term) :
     (unfoldTerm k t).plus.totalDegree ≤ t.degree ∧ (unfoldTerm k t).minus.totalDegree ≤ t.degree := by
   induction t with
-  | const c => simp [unfoldTerm,Term.degree]
+  | const c =>
+    change (MvPolynomial.C c.num.toNat : NatPoly k).totalDegree ≤ 0 ∧
+      (MvPolynomial.C (-c.num).toNat : NatPoly k).totalDegree ≤ 0
+    rw [MvPolynomial.totalDegree_C, MvPolynomial.totalDegree_C]
+    exact ⟨le_rfl, le_rfl⟩
   | var j => by_cases h : j<k <;> simp [unfoldTerm,h,Term.degree]
   | add a b ha hb =>
     have L := le_max_left a.degree b.degree
@@ -226,16 +232,23 @@ theorem integerMatrix_correct (f : Formula) (hf : f.depth=0) (v : Fin k → ℝ)
     let e := unfoldTerm k (sub a b)
     obtain ⟨hd,h⟩ := unfoldTerm_correct (sub a b) v
     have pos : 0 < (e.den : ℝ) := by exact_mod_cast hd
-    change e.numerator v = _ at h
+    change e.numerator v = (e.den : ℝ) * (sub a b).val (pad v) at h
+    have val_sub : (sub a b).val (pad v) = a.val (pad v) - b.val (pad v) := by
+      simp [sub, Term.val, sub_eq_add_neg]
+    rw [val_sub] at h
     have id : positiveEval v e.plus - positiveEval v e.minus =
-        (e.den : ℝ)*(a.val (pad v)-b.val (pad v)) := by
-      simpa only [Expansion.numerator,sub,Term.val,Rat.cast_neg,Rat.cast_one,neg_one_mul,sub_eq_add_neg] using h
+        (e.den : ℝ)*(a.val (pad v)-b.val (pad v)) := h
     first
     | change _ = _ ↔ _ = _
       rw [← sub_eq_zero, id, mul_eq_zero]
-      simp [pos.ne']
+      simp [pos.ne', sub_eq_zero]
     | change _ ≤ _ ↔ _ ≤ _
-      rw [← sub_nonpos, id, mul_nonpos_iff_of_pos_left pos,sub_nonpos]
+      have hle : (e.den : ℝ) * (a.val (pad v) - b.val (pad v)) ≤ 0 ↔
+          a.val (pad v) - b.val (pad v) ≤ 0 := by
+        simpa only [mul_zero] using
+          (mul_le_mul_iff_right₀ pos : (e.den : ℝ) * (a.val (pad v) - b.val (pad v)) ≤
+            (e.den : ℝ) * 0 ↔ a.val (pad v) - b.val (pad v) ≤ 0)
+      rw [← sub_nonpos, id, hle, sub_nonpos]
   | neg f ih => exact not_congr (ih hf)
   | conj a b ha hb | disj a b ha hb =>
     change max a.depth b.depth=0 at hf

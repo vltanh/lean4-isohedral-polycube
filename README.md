@@ -1,17 +1,75 @@
-# Recognizing isohedral polycube tilings
+# Recognizing isohedral polycubes in polynomial time, in Lean 4
 
-An isohedral tiling covers Euclidean three-space with congruent tiles whose interiors are disjoint, and every tile can be moved to every other by a symmetry of the whole tiling. Andrew Winslow asked whether polynomial time suffices to recognize polycubes admitting such a tiling. This repository contains a proposed algorithm and an uncompiled Lean draft. The input is an explicit list of the unit cubes in a finite, nonempty, face-connected polycube. [Winslow, Open Problem 3](https://andrewwinslow.com/papers/polyprobs-dlt18.pdf) · [Proposed proof](paper/isohedral-polycubes.md)
+[![Lean Action CI](https://github.com/vltanh/lean4-isohedral-polycube/actions/workflows/lean_action_ci.yml/badge.svg?branch=main)](https://github.com/vltanh/lean4-isohedral-polycube/actions/workflows/lean_action_ci.yml?query=branch%3Amain)
 
-The main Lean declaration, `polynomial_isohedral_recognition`, states that one deterministic binary single-tape machine decides the question in time polynomial in the encoded voxel-list length. The theorem has no real-decision, compiler or crystallographic hypothesis. Its acceptance condition allows real Euclidean placements and reflections. This is an uncompiled proof draft. [Main theorem](IsohedralPolycube/PolynomialDecision.lean) · [Independent statement](RecognitionChallenge.lean)
+A tiling is isohedral if a symmetry of the whole tiling can take any tile to any other. In
+2018 Andrew Winslow asked whether one can decide in polynomial time if a given polycube
+admits such a tiling. A polycube is a nonempty union of unit lattice cubes connected through
+shared faces. [Winslow's Open Problem 3](https://andrewwinslow.com/papers/polyprobs-dlt18.pdf)
 
-For every valid voxel list, the real sentence holds **if and only if the polycube admits an isohedral tiling of Euclidean three-space**. This statement allows arbitrary real placements, reflections and partial-face contacts. Its Lean draft has no geometric hypotheses beyond the input polycube. [Recognition statement](RecognitionChallenge.lean) · [Geometric reduction](IsohedralPolycube/GroupRecognition.lean)
+The main Lean theorem gives one deterministic binary single-tape Turing machine for this problem
+when the input explicitly lists the voxel centres without duplicates. Its time bound is
+polynomial in the binary length of the list. The tiling allows arbitrary real placements,
+including reflections and partial-face contacts.
 
-The proof derives properness and cocompactness from the tiling. Small linear deviations in the symmetry group vanish by a commutator argument, which makes the linear parts finite. The translations form a rank-three lattice, and the point group order divides 48. The proof constructs tile representatives, derives the covolume from coverage and packing, reduces the basis, and bounds the translations used by the search. [Finite point group](IsohedralPolycube/Bieberbach.lean) · [Order bound](IsohedralPolycube/PointGroupOrder.lean) · [Translation lattice](IsohedralPolycube/FiniteHolonomy.lean) · [Representatives](IsohedralPolycube/TranslationOrbits.lean) · [Covolume](IsohedralPolycube/PeriodicVolume.lean)
+The [companion manuscript](docs/paper/main.pdf) gives the mathematical proof and describes
+the tape algorithm. [LaTeX source and build instructions](docs/paper/README.md)
 
-The physical input compiler writes a real formula with quantifier depth at most 597, degree at most three and variable identifiers at most 596. For each bounded degree, Sturm–Tarski queries describe fixed templates for testing an atom at a selected root, an exterior point or a midpoint. For a body with $s$ comparisons there are $5(s+1)^2(d+1)^2$ indexed samples at degree $d$. A binary tape program expands all innermost quantified subformulas on disjoint sections of the tape. Each round preserves truth and has polynomial output length. Composing 597 rounds reduces the problem to a quantifier-free formula at zero. The final machine uses schoolbook binary arithmetic for the numerator and positive denominator of each rational value and returns one decision bit. [Voxel compiler](IsohedralPolycube/PhysicalCorrectness.lean) · [Ranked-root projection](IsohedralPolycube/RankProjection.lean) · [Native machine](IsohedralPolycube/BoundedMachine.lean)
+## Statements
 
-An alternative geometric reduction pools the frame choices into one quantifier-free matrix in 594 real variables. The matrix has an integer-polynomial representation and full binary length at most $C(L+1)^{78336}$ for an $L$-bit voxel input. [Single-matrix equivalence](IsohedralPolycube/FrameFeasibility.lean) · [Integer version](IsohedralPolycube/IntegerFeasibility.lean)
+The statements in [Palomar/Challenge.lean](Palomar/Challenge.lean) import only Mathlib.
+The [shared definitions](IsohedralPolycube/Defs.lean) give the Euclidean tiling predicate,
+the voxel encoding and the tape-machine semantics.
 
-Before pooling the frame coordinates, the equivalent existential sentence has the following form. There are 48 possible branches. Each has a quantifier-free matrix and at most 594 real frame coordinates. Holding the frame fixed makes each point comparison affine. Substitution at roots, between roots and on both exterior rays eliminates the three spatial coordinates inside each original test. This preserves the order of the permutation, lattice shift and whole-tile equality tests. [Projection](IsohedralPolycube/AffineProjection.lean) · [Recognition theorem](IsohedralPolycube/PointElimination.lean) · [Comparison count](IsohedralPolycube/ProjectionSize.lean)
+```lean
+theorem polynomial_isohedral_recognition : PolynomialIsohedralRecognition
+```
 
-Independent replay scripts check affine projection, Sturm sign decisions, rank sampling and token parsing. The ranked-root test compares all attainable sign vectors, including inputs with coincident roots, zero polynomials and absent root indices. Lean, Comparator and NanoDa have not run. [Replay scripts](scripts) · [Verification status](FORMALIZATION.md)
+| Theorem | In words |
+| --- | --- |
+| `voxelsCode_injective` | The binary encoding determines the ordered voxel list. |
+| `polynomial_isohedral_recognition` | A single machine decides isohedral tiling existence in polynomial time on every valid voxel list. |
+
+## How the proof works
+
+The symmetry group of an isohedral tiling has a full translation lattice. Its point group
+has order dividing 48, so a tiling can be described by a lattice and at most 48 tile
+representatives. A reduced basis and the voxel volume bound the frame and the integer
+offsets. Coverage in one lattice cell, packing at bounded shifts, and preservation of the
+whole tiles then characterize when the proposed frame gives an isohedral tiling.
+[Crystallographic extraction](IsohedralPolycube/GroupRecognition.lean) ·
+[Finite search](IsohedralPolycube/Sentence.lean)
+
+The tape writer produces an equivalent real formula of degree at most three and quantifier
+depth at most 597. At each innermost quantifier, roots, midpoints and exterior points meet
+every attainable sign pattern. Fixed Sturm–Tarski templates express the tests at those points.
+The machine evaluates the resulting ground formula with exact binary rational arithmetic.
+The construction gives a polynomial existence bound with large constants and degree.
+[Formula writer](IsohedralPolycube/PhysicalCorrectness.lean) ·
+[Root templates](IsohedralPolycube/RootTemplates.lean) ·
+[Tape decision](IsohedralPolycube/PolynomialDecision.lean)
+
+## Prior work
+
+Keating and Vince gave a polynomial-time recognition algorithm for planar polyominoes. Stefan
+Langerman and Andrew Winslow obtained a quasilinear bound using boundary words. The geometry
+here uses the crystallographic group of a three-dimensional tiling and Buser's commutator
+argument for finite linear parts. [Keating and Vince](https://people.clas.ufl.edu/avince/files/Isohedral.pdf) ·
+[Langerman and Winslow](https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.SoCG.2016.50) ·
+[Buser](https://www.unige.ch/~bucherka/Affine/pdfAffine/BuserBieberbach.pdf)
+
+## Build and check
+
+```sh
+lake exe cache get
+lake build
+python3 scripts/sync_challenge_defs.py --check
+python3 scripts/axiom_audit.py
+lake env lake comparator --config=Palomar/comparator.json
+```
+
+The axiom audit checks the library and solution against Lean's standard axioms
+`propext`, `Classical.choice`, and `Quot.sound`. The Challenge uses `sorry` to present the
+statements for comparison.
+[Solution](Palomar/Solution.lean) · [Comparator configuration](Palomar/comparator.json) ·
+[Formalization metadata](Palomar/formalization.yaml) · [Credits](docs/CREDITS.md)

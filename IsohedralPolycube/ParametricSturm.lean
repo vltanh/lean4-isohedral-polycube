@@ -4,7 +4,7 @@ public import IsohedralPolycube.ParametricPolynomial
 
 @[expose] public section
 noncomputable section
-local attribute [instance] Classical.propDecidable
+attribute [local instance] Classical.propDecidable
 namespace IsohedralPolycube.Search.Projection.Parametric
 open Polynomial TauCeti.Sturm
 
@@ -24,17 +24,17 @@ private theorem chain_correct (n : ℕ) (p q : ℝ[X]) (enough : fuel p q≤n) :
   | zero =>
     by_cases z : p=0
     · simp [takeChain,z]
-    · simp [fuel,z] at enough
+    · by_cases hq : q = 0 <;> simp [fuel, z, hq] at enough
   | succ n ih =>
     by_cases pz : p=0
     · simp [takeChain,pz]
-    rw [takeChain,if_neg pz,sturmSeq_cons pz]
+    rw [takeChain, ite_eq_right pz, sturmSeq_cons pz]
     congr 1
     apply ih
     by_cases qz : q=0
     · simp [fuel,qz]
     by_cases rz : -p%q=0
-    · simp only [fuel,qz,rz,if_false,if_true]
+    · simp only [fuel, qz, rz, ite_false, ite_true]
       simp [fuel,pz,qz] at enough; omega
     · have lt := natDegree_lt_natDegree rz (degree_mod_lt (-p) qz)
       simp [fuel,pz,qz,rz] at enough ⊢
@@ -93,11 +93,13 @@ private theorem scalar_max {a b : Env → ℝ} (ha : Scalar a) (hb : Scalar b) :
 
 theorem scalar_cauchy {p : Env → ℝ[X]} (hp : Poly p) :
     Scalar (fun v => ((p v).cauchyBound : ℝ)) := by
-  have sup (m : ℕ) : Scalar (fun v => ((Finset.range m).sup (fun i => ‖(p v).coeff i‖₊) : ℝ)) := by
+  have sup (m : ℕ) : Scalar (fun v =>
+      ((Finset.range m).sup (fun i => ‖(p v).coeff i‖₊) : NNReal)) := by
     induction m with
     | zero => simpa using scalar_rat 0
     | succ d ih =>
-      simpa [Finset.range_succ,Finset.sup_insert,sup_eq_max,NNReal.coe_max,Real.norm_eq_abs] using
+      simp only [Finset.range_add_one, Finset.sup_insert]
+      simpa only [NNReal.coe_max, coe_nnnorm, Real.norm_eq_abs] using
         scalar_max (scalar_abs (hp.coeff d)) ih
   have c := scalar_add (scalar_mul (scalar_branch (finite_degree hp) sup) (scalar_inv (scalar_abs (scalar_leading hp)))) (scalar_rat 1)
   simpa [Polynomial.cauchyBound,div_eq_mul_inv,Real.norm_eq_abs] using c

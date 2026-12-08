@@ -1,0 +1,370 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1.12in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[numbers]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\sgn}{\operatorname{sgn}}
+\newcommand{\TaQ}{\operatorname{TaQ}}
+\newcommand{\fro}[1]{\lVert #1\rVert_{\mathrm F}}
+
+\title{Recognizing isohedral polycubes in polynomial time}
+\author{The-Anh Vu-Le}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A tiling is isohedral if its Euclidean symmetry group acts transitively on the
+tiles. We give a polynomial-time algorithm to decide whether a polycube,
+presented as an explicit list of unit cubes, admits an isohedral tiling of
+three-space. The copies may be placed by arbitrary Euclidean isometries.
+Crystallographic periodicity gives a bounded-parameter search, with lattice
+offsets bounded linearly in the voxel count. The search is expressible by
+polynomial-size real formulas of bounded degree and quantifier depth. A
+bounded-degree root-sampling construction eliminates their quantifiers in
+polynomial bit time.
+\end{abstract}
+
+\section{Introduction}
+
+A polycube is a nonempty finite union of closed, axis-aligned unit cubes
+centred at points of $\Z^3$, connected through shared square faces. A tiling by
+copies of a polycube covers $\R^3$ and has pairwise disjoint tile interiors.
+Its symmetry group consists of the Euclidean isometries that permute the
+tiles. If this action is transitive, the tiling is \emph{isohedral}. The
+placements can use rotations, translations, and reflections, and tiles can
+meet along partial faces.
+
+Keating and Vince gave a polynomial-time recognition algorithm for planar
+polyominoes~\cite{keating-vince}. Langerman and Winslow gave a quasilinear-time
+algorithm using the boundary word of a polyomino~\cite{langerman-winslow}.
+Winslow asked for a polynomial-time algorithm in three
+dimensions~\cite[Open Problem~3]{winslow}. We use an explicit voxel
+representation and measure time in its actual binary length.
+
+\begin{theorem}\label{thm:main}
+There is a deterministic binary single-tape Turing machine that, given a
+duplicate-free list of the voxel centres of a polycube, decides in time
+polynomial in the encoded list length whether the polycube admits an
+isohedral tiling of~$\R^3$.
+\end{theorem}
+
+The tape alphabet consists of $0$, $1$, and blank. For a nonnegative integer
+with $k$ binary digits, the code is $1^k0$ followed by its $k$ digits in
+least-significant-first order, with $k=0$ for zero. A signed integer has an
+additional initial sign bit. The input begins with the coded list length and
+continues with the three signed coordinates of each centre. Reading each
+unary length before its payload recovers the list uniquely. The machine's
+correctness and time bound refer to inputs satisfying the voxel-list promise.
+
+\section{A bounded crystallographic description}
+
+Let $P$ be the polycube translated so that its centroid is zero, and write
+$n$ for its voxel count. Each voxel centre lies at distance at most $n-1$
+from every other centre, by face connectivity. Averaging over the centres
+and adding the circumradius of a unit cube shows that
+$P\subseteq \{x:\lVert x\rVert\le 2n\}$. Its volume is $n$, and it
+contains the interior of one unit cube.
+
+Suppose $P$ admits an isohedral tiling, placed with $P$ as a tile. Only
+finitely many tiles meet any bounded ball: they are contained in a larger
+bounded ball by the diameter bound and have pairwise disjoint interiors of
+volume $n$. The stabilizer of a tile acts faithfully on the vertices of its
+convex hull, since the hull has full dimension. Consequently only finitely
+many elements of the symmetry group $G$ move the origin by at most a given
+distance. The orbit $G\cdot 0$ is relatively dense, since for each $x$ a
+tile $gP$ contains $x$, and then $\lVert x-g(0)\rVert\le 2n$.
+
+The first Bieberbach theorem gives a full translation lattice $\Lambda$
+in $G$~\cite{buser}. The finite quotient $G/\Lambda$ acts faithfully as a
+point group of this lattice. Its order divides~$48$, as follows. Let $H$
+be its orientation-preserving subgroup. For $g\in H$, the trace
+$\chi(g)$ is an integer because $g$ is represented in a lattice basis by
+an integer matrix. A nonidentity rotation has trace in $[-1,3)$, and the
+identity has trace $3$. Thus
+$p(\chi(g))=(\chi(g)+1)\chi(g)(\chi(g)-1)(\chi(g)-2)$ vanishes off the
+identity and equals $24$ there. For each $1\le j\le4$, the average of
+$\chi^j$ is an integer. It is the trace of the averaging projector onto
+the invariants in the $j$th tensor power of the representation.
+Expanding $p$ therefore gives $24/|H|\in\Z$. The determinant character
+has kernel $H$ and image of order dividing two.
+
+The group $G/\Lambda$ acts transitively on the translation orbits of tiles.
+Choose one tile $g_i P$ from each orbit, where $1\le i\le q\le 48$ and
+$g_1$ is the identity. This uses orbits of tiles, so a tile stabilizer can
+identify different group cosets. The collection
+\[
+  \{ Bz + g_iP : z\in\Z^3,\ 1\le i\le q\}
+\]
+is the original tiling for any lattice basis matrix $B$. The covolume
+$|\det B|$ equals $qn$. Indeed, integrate the sum of all the tile indicators
+over a half-open fundamental cell $D=B[0,1)^3$. The sum equals one almost
+everywhere by coverage and packing, since voxel faces have measure zero.
+For each $i$ the sum over $z$ integrates to $\operatorname{vol}(g_iP)=n$,
+by partitioning space into the translates of $D$. Also every nonzero vector
+of $\Lambda$ has length at least one. A shorter translation would make the
+open balls of radius $1/2$ inscribed in the same voxel overlap in two
+distinct tiles. A nonzero translation cannot fix $P$, since its iterates
+on any point of $P$ would be unbounded.
+
+\subsection{A reduced basis and bounded shifts}
+
+Choose a shortest nonzero vector of $\Lambda$, then choose a shortest
+nonzero vector in its orthogonal projection, and repeat for the final
+direction. A shortest vector of a lattice is primitive, so at each step the
+projection is a lattice and the chosen vectors lift to a basis. Subtract
+integer multiples of earlier vectors from each lift, in reverse order, to
+make its earlier Gram--Schmidt coefficients at most $1/2$ in absolute value.
+
+Write the basis as $B=U\operatorname{diag}(r_1,r_2,r_3)R$, with $U$
+orthogonal, $r_i>0$, and $R$ unit upper triangular with off-diagonal
+entries of absolute value at most $1/2$. The shortest-vector conditions
+give
+\[
+   r_1\ge 1,\qquad r_{i+1}^2\ge \tfrac34 r_i^2 \quad (i=1,2).
+\]
+In the lattice at stage $i$, a lift of the next projected vector with
+coefficient at most $1/2$ along the shortest vector has squared norm
+at most $r_{i+1}^2+r_i^2/4$, and at least $r_i^2$. Thus $r_i\ge 3/4$
+and, since $r_1r_2r_3=qn\le 48n$, every $r_i\le 86n$. Both $R$ and
+$R^{-1}$ have Frobenius norm below $3$ by their triangular entries. The
+operator norm of a diagonal matrix is its largest absolute diagonal entry,
+so these estimates imply
+\[
+     \fro{B}\le 1000n,\qquad \fro{B^{-1}}\le 10.
+\]
+For each $g_i(x)=Q_ix+t_i$, a left composition by a lattice translation
+puts $t_i$ in $D$ and hence gives $\lVert t_i\rVert\le 2000n$. The first
+representative remains the identity.
+
+Use the integer shift box $S_n=[-200000n,200000n]^3\cap\Z^3$.
+Coordinates of the cell points have absolute value at most $2000n$,
+and those of a point in $g_iP$ have absolute value at most $2002n$. If
+a cell point is in $Bz+g_jP$, or if $g_iP$ meets $Bz+g_jP$, then
+$\lVert Bz\rVert_\infty\le 4004n$. In either case
+$\lVert z\rVert_\infty\le 30\lVert Bz\rVert_\infty$ places $z$ in $S_n$.
+The column offsets $B^{-1}Q_iBe_k$ of the transported basis lie in the
+box since their lengths are at most $\fro{B^{-1}}\fro{B}\le 10000n$.
+For the corrections to representative tile images, if
+$g_i g_jP=Bz+g_kP$, then a point on either side gives
+$\lVert Bz\rVert_\infty\le 6004n$, using the bounds on $t_i$, $t_j$,
+$t_k$, and $P$. The estimates allow any orthogonal $Q_i$.
+
+\section{The finite search}
+
+For each $q$ from $1$ to $48$, use real matrices $B,E,Q_1,\ldots,Q_q$ and
+translation vectors $t_1,\ldots,t_q$. Require $EB=I$,
+$|\det B|=qn$, the two Frobenius bounds, $Q_i^{\mathsf T}Q_i=I$,
+$\lVert t_i\rVert\le 2000n$, and $g_1=\mathrm{id}$. The remaining
+conditions are as follows.
+
+\begin{itemize}
+\item \emph{Coverage.} Every point $x$ with $Ex\in[0,1)^3$ belongs to
+  $Bz+g_iP$ for some $i$ and $z\in S_n$.
+\item \emph{Packing.} For each $i,j$ and $z\in S_n$, except $i=j$ and
+  $z=0$, the interiors of $g_iP$ and $Bz+g_jP$ are disjoint. An open
+  intersection of tile interiors would contain a point outside all voxel
+  faces. It suffices to rule out a point lying in open voxels of both
+  copies.
+\item \emph{Lattice preservation.} For each $i$ and each basis column
+  $Be_k$, some $z\in S_n$ satisfies $Q_iBe_k=Bz$.
+\item \emph{Tile preservation.} For each $i$, some permutation
+  $\pi_i$ of the representatives has the following property. For each
+  $j$ there is a $z\in S_n$ such that
+  $g_i g_jP=Bz+g_{\pi_i(j)}P$. Test this equality of sets by equivalence
+  of closed-voxel membership at every point. The shift is chosen before
+  the universal point test.
+\end{itemize}
+
+The bounded periodic tiling from the preceding section supplies witnesses.
+Conversely, a satisfying assignment gives a lattice, since $EB=I$.
+Its translates of the representatives cover space, by shifting any point
+into $D$ and using the coverage test. Any overlap of tile interiors
+translates back to an overlap tested in the specified shift box, by the
+offset estimate. Lattice preservation gives an integer matrix $A_i$ with
+$Q_iB=BA_i$. Taking determinants gives $\det A_i=\det Q_i=\pm 1$, so
+$A_i$ is invertible over $\Z$. Tile preservation then lets $g_i$ act on
+the indices $(j,w)$ by $(\pi_i(j), A_i w+z_{ij})$, where $z_{ij}$ is the
+chosen correction vector. Each such map is a permutation. Together with
+lattice translations, the $g_i$ take the base tile to every tile. Hence the
+result is an isohedral tiling.
+
+\subsection{Syntax and size}
+
+The search is a first-order formula over the reals. Closed-voxel
+membership expands into a disjunction of conjunctions of weak coordinate
+inequalities, and open-voxel membership uses strict inequalities. The
+origin shift contributes rational coefficients obtained from the mean of
+the input coordinates. Matrix multiplication, the determinant, and the
+point tests have degree at most three. In the whole-tile equality test,
+pulling the point back through two rigid motions makes the degree bound
+three even when the frame and point coordinates are considered together.
+
+Each branch has $18+12q$ existential frame coordinates and contains local
+universal tests in three point coordinates. The quantifier depth is at
+most $597$. The point coordinates are bound within their individual tests.
+The Boolean connectives can join arbitrarily many such tests without
+increasing the maximum number of quantifiers on a root-to-leaf path.
+
+The shift box has $(400000n+1)^3$ entries. The number of representative
+permutations is bounded independently of $n$. Each membership test
+uses $6n$ atomic comparisons, so the fully expanded search uses
+$O(n^4)$ atomic comparisons. If $L$ denotes the input bit length, then
+$n\le L$ and each coordinate has at most $L$ binary digits. Coefficients
+from the centroid can be written with denominators $n$ and numerators
+whose bit length is $O(L+\log(n+1))$. The remaining input-dependent
+constants come from the shift box, the volume, and squared norm bounds.
+The formula can therefore be written on a tape in polynomial time by
+bounded-depth nested loops over the explicit lists and shift box, using
+binary addition and multiplication for the coefficients.
+The Lean tape writer emits a semantically equivalent formula. In a
+pulled-back coordinate $y$, it multiplies the voxel membership comparison
+by the positive voxel count $n$. For voxel centre $z$ and coordinate $j$
+it compares $ny+\sum_c c_j-nz_j$ with $\pm n/2$. This lets the writer use
+closed arithmetic expressions for voxel counts and coordinate sums.
+
+\section{Bounded-depth decision over the reals}
+
+We describe the elimination argument in bit complexity. The procedure
+processes quantifier-free bodies of innermost existential quantifiers.
+Universal quantifiers are represented by negation and existence.
+
+Fix the other variables in a body $\varphi(x)$ with $s$ atomic comparisons
+of degree at most $d$. Take the difference polynomial for each comparison.
+The distinct real roots of the nonzero differences partition the
+line into points and open intervals. On every such cell the complete
+vector of atomic signs is constant. Roots sample point cells.
+A midpoint of the boundary roots samples each bounded open interval.
+Adding or subtracting one from an extreme root samples an exterior
+interval. Zero suffices if there are no roots. A root can be named by
+its polynomial and its rank among the distinct real roots of that
+polynomial. Enumerating all pairs of names, with ranks from $0$ to $d$,
+and all the sampling modes gives $O_d((s+1)^2)$ candidates.
+An absent rank denotes zero. Every candidate thus denotes an actual
+point, and the list still meets every cell even when some polynomials
+specialize to zero or have coinciding roots.
+
+\subsection{Fixed sign tests at ranked roots}
+
+Fix $d$, two candidate root ranks, a sampling mode, and one comparison
+type. To evaluate an atom at the sample one only needs the coefficients
+of its difference and those of the at most two differences that specify
+the sample. There is a fixed quantifier-free sign test in those
+coefficients. One way to construct it is by finite branching in the
+Sturm--Tarski algorithm~\cite{bpr}. For $p\ne0$, define
+\[
+   \TaQ_p(g)=\sum_{p(r)=0}\sgn(g(r)),
+\]
+with each distinct real root $r$ counted once. Signed remainder
+sequences compute this sum. The rank of a root $x$ is encoded by
+\[
+  2\#\{r:p(r)=0,\ r<x\} =
+   \TaQ_p((X-x)^2)-\TaQ_p(X-x).
+\]
+This follows by checking one summand for each of $r<x$, $r=x$,
+and $r>x$.
+
+At any fixed degree the sequence length and all coefficient array
+sizes are bounded. Its branching conditions test vanishing
+coefficients and signs of rational expressions whose denominators
+are nonzero on their branches. Clearing denominators produces
+polynomial sign conditions. In particular the graph of a rank-selected
+root and the condition that the rank exists can be expressed by a
+fixed formula. The graph requires $p\ne0$ as well as $p(x)=0$ and the
+rank condition. A zero specialized polynomial has only absent ranks.
+The rule choosing zero for an absent rank gives a total selection.
+To eliminate the point variables used within these fixed
+formulas, one may apply finite sign determination. In one variable,
+take the product of the nonzero comparison polynomials and use its
+roots, roots of its derivative in the bounded gaps, and samples one unit
+beyond the extreme roots. If the product is $p$, the shifted roots are
+roots of $p(X+1)$ and $p(X-1)$. Include zero to handle the case with
+no roots. Cauchy's bound gives the endpoints for the signed-remainder
+calculations. At the root samples,
+Sturm--Tarski queries for products of powers of the comparison
+polynomials determine the number of roots realizing each sign pattern.
+For $u\in\{-1,0,1\}$, the indicators of a positive, negative, or zero
+sign are $(u^2+u)/2$, $(u^2-u)/2$, and $1-u^2$, respectively. Expanding
+the product of these indicators gives the required counts as linear
+combinations of queries. Branching on a sign pattern and clearing
+denominators therefore yields a quantifier-free expression. Each of
+these auxiliary uses has fixed-size input syntax for the chosen degree.
+This argument supplies a finite family of templates for each fixed
+$d$.
+
+The templates can take, equivalently, the values of the three
+polynomials at $0,1,\ldots,d$. Lagrange interpolation recovers their
+coefficients using fixed rational operations. For each template input
+one can thus copy the appropriate source difference term after replacing
+its occurrences of $x$ by the corresponding fixed integer. The other
+variables are free during this substitution. The template text and its
+degree bound depend only on $d$, even if the original comparison
+contains a long binary constant or an extended arithmetic tree.
+
+\subsection{The tape computation}
+
+For each innermost existential body, form the disjunction of the Boolean
+body evaluated at the indexed candidates. For each candidate, preserve
+the Boolean structure of the body and replace its atoms by the appropriate
+substituted sign tests. Each stage produces a polynomial-length word:
+there are quadratically many candidates per body at fixed degree, and
+each atom uses a bounded number of term copies. The next degree bound
+depends only on the current one. Simultaneously replacing all disjoint
+innermost quantified subformulas lowers the quantifier depth by one
+whenever any quantifier remains. Repeating for the fixed initial
+depth gives a polynomial bound for the entire composition.
+
+These operations admit finite-control tape programs. A prefix parser
+writes a token sequence with binder delimiters. Sweeps mark the
+innermost bodies, and loops over their tokens and pairs of sample
+indices print substituted copies by scans. The template table for each
+degree is finite and can be fixed in the machine description. The
+resulting quantifier-free formula is evaluated with all free variables
+set to zero. A reverse pass evaluates the arithmetic and Boolean
+expressions on stacks. A rational's numerator is stored as the difference
+of two unsigned binary words, with a separate positive denominator.
+Addition, multiplication, and comparison use schoolbook binary arithmetic.
+The maximum of the field widths at an arithmetic node is at most the sum
+of the operand widths plus one, so the width at any node is bounded by
+the formula's encoded length up to a constant factor.
+
+Each stage uses polynomially many scans and arithmetic operations
+on words of polynomial length. For the finite number of work tracks
+and stacks, a single tape can store a marked encoding of the
+configurations, using sweeps over the used region for each simulated
+step. The extra cost of these sweeps is polynomial in the number of
+simulated steps and the initial input length. Composing the voxel writer,
+quantifier eliminator and Boolean evaluator proves
+Theorem~\ref{thm:main}. The construction gives a polynomial existence
+bound with large constants and degree.
+
+\section{Lean statements}
+
+The theorem \nolinkurl{polynomial_isohedral_recognition} asserts that a
+single machine and a polynomial clock work uniformly for every valid
+ordered voxel list. It tests the existence of an indexed covering with
+pairwise disjoint interiors. Each symmetry is a bijective isometry and
+comes with a permutation of the whole indexing family. The code
+injectivity theorem is \nolinkurl{voxelsCode_injective}.
+
+In \texttt{GroupRecognition.lean}, the crystallographic reduction uses a
+dimension-three commutator argument to prove finiteness of the linear
+parts. The agreement between the formula writer and geometric search is
+in \texttt{PhysicalCorrectness.lean}.
+\texttt{RootTemplates.lean} and \texttt{BoundedElimination.lean} establish
+the projection and its size bounds. \texttt{NativePass.lean} and
+\texttt{GroundDecider.lean} provide the tape computations.
+The standalone statement imports Mathlib and is paired with the proof
+under \texttt{Palomar/} in the
+\href{https://github.com/vltanh/lean4-isohedral-polycube}{Lean repository}.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+\end{document}

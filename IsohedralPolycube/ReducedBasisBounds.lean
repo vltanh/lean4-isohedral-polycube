@@ -104,8 +104,9 @@ theorem ReducedTriangularCoordinates.frobenius {B : V ≃ₗ[ℝ] V}
     have x₂ := remove_diagonal l₂ bot
     have x₁ : |x 1| ≤ 2 := calc
       _ = |(x 1 + H.c*x 2) + -(H.c*x 2)| := by congr 1 <;> ring
-      _ ≤ _ := (abs_add_le _ _).trans (by rw [abs_neg]; linarith [remove_diagonal l₁ mid,
-        half_product H.small_c x₂])
+      _ ≤ _ := (abs_add_le _ _).trans (by
+        rw [abs_neg]
+        linarith [remove_diagonal l₁ mid, half_product H.small_c x₂])
     have x₀ : |x 0| ≤ 3 := calc
       _ = |((x 0 + H.a*x 1 + H.b*x 2) + -(H.b*x 2)) + -(H.a*x 1)| := by
         congr 1 <;> ring
@@ -117,8 +118,10 @@ theorem ReducedTriangularCoordinates.frobenius {B : V ≃ₗ[ℝ] V}
     have box (k : Axis) : |x k| ≤ 3 := by
       fin_cases k
       · exact x₀
-      · linarith [x₁]
-      · linarith [x₂]
+      · change |x 1| ≤ 3
+        linarith
+      · change |x 2| ≤ 3
+        linarith
     calc
       _ ≤ 3*(3 : ℝ)^2 := sq_norm_bound x box
       _ = _ := by norm_num
@@ -188,7 +191,7 @@ theorem Frame.exists_crystal_of_projected_minima {q : ℕ} (F : Frame q) (P : Po
     fin_cases k <;> norm_num [v,e,zvec,EuclideanSpace.single_apply]
   have pair : (F.base,(0 : Z3)) ≠ (F.base,v) := fun eq => vne (congrArg Prod.snd eq).symm
   have baseTile (w : Z3) : F.tile (shape P.cells) (F.base,w) =
-      translate (F.shift w) (shape P.cells) := by simp [Frame.tile,Frame.rep,F.base_move]
+      translate (F.shift w) (shape P.cells) := by simp [Frame.tile]
   have disj := packs _ _ pair
   rw [baseTile,baseTile,F.shift_zero,translate_zero] at disj
   have first := disjoint_translation_norm_ge_one P.cells P.nonempty (F.shift v) disj

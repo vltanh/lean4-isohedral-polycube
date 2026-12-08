@@ -53,15 +53,18 @@ theorem Polycube.shape_norm_le (P : Polycube) {x : V} (hx : x ∈ shape P.cells)
     ‖x‖ ≤ 2*(P.cells.card : ℝ) := by
   obtain ⟨a,ha,hx⟩ := hx
   let n : ℝ := P.cells.card
-  have pos : 0 < n := by exact_mod_cast Finset.card_pos.mpr P.nonempty
+  have pos : 0 < n := by
+    dsimp [n]
+    exact_mod_cast Finset.card_pos.mpr P.nonempty
   have box (k : Axis) : |x k| ≤ n := by
     have each (c : Z3) (hc : c ∈ P.cells) : |(a k : ℝ)-(c k : ℝ)| ≤ n-1 := by
+      dsimp [n]
       exact_mod_cast coordinate_span P ha hc k
     have total : |∑ c ∈ P.cells, ((a k : ℝ)-(c k : ℝ))| ≤ n*(n-1) := by
       calc
         _ ≤ ∑ c ∈ P.cells, |(a k : ℝ)-(c k : ℝ)| := Finset.abs_sum_le_sum_abs _ _
         _ ≤ ∑ _c ∈ P.cells, (n-1) := Finset.sum_le_sum each
-        _ = _ := by simp [n, nsmul_eq_mul]
+        _ = _ := by simp [n, nsmul_eq_mul]; ring
     have sum_eq : (∑ c ∈ P.cells, ((a k : ℝ)-(c k : ℝ))) =
         n*((a k : ℝ)-(centre P.cells) k) := by
       change _ = n*((a k : ℝ) - (∑ c ∈ P.cells, (c k : ℝ)) / n)
@@ -80,7 +83,7 @@ theorem Polycube.shape_norm_le (P : Polycube) {x : V} (hx : x ∈ shape P.cells)
   have sq (i : Axis) : x i ^ 2 ≤ n^2 := sq_le_sq' (abs_le.mp (box i)).1 (abs_le.mp (box i)).2
   calc
     _ ≤ ∑ _i : Axis, n^2 := Finset.sum_le_sum (fun i _ => sq i)
-    _ ≤ (2*(P.cells.card : ℝ))^2 := by simp [Axis, n, Fin.sum_univ_succ] <;> nlinarith [sq_nonneg (P.cells.card : ℝ)]
+    _ ≤ (2*(P.cells.card : ℝ))^2 := by simp [Axis, n]; nlinarith [sq_nonneg (P.cells.card : ℝ)]
 
 private theorem coordinate_of_norm (x : V) (k : Axis) : |x k| ≤ ‖x‖ := by
   simpa only [Real.norm_eq_abs] using PiLp.norm_apply_le x k
@@ -102,7 +105,7 @@ private theorem frobenius_box (A : V ≃ₗ[ℝ] V) (x : V) {r D : ℝ}
       sq_nonneg (col 0-col 2), sq_nonneg D]
   have expansion : x = x 0 • e 0 + x 1 • e 1 + x 2 • e 2 := by
     ext k
-    fin_cases k <;> simp [e, EuclideanSpace.single_apply]
+    fin_cases k <;> simp [e, PiLp.single_apply]
   have image : A x = x 0 • A (e 0) + x 1 • A (e 1) + x 2 • A (e 2) := by
     calc
       _ = A (x 0 • e 0 + x 1 • e 1 + x 2 • e 2) := congrArg A expansion
@@ -111,15 +114,16 @@ private theorem frobenius_box (A : V ≃ₗ[ℝ] V) (x : V) {r D : ℝ}
   calc
     _ ≤ ‖x 0 • A (e 0)‖ + ‖x 1 • A (e 1)‖ + ‖x 2 • A (e 2)‖ :=
       (norm_add_le _ _).trans (add_le_add (norm_add_le _ _) le_rfl)
-    _ = |x 0|*col 0 + |x 1|*col 1 + |x 2|*col 2 := by simp only [norm_smul, Real.norm_eq_abs, col]
+    _ = |x 0| * col 0 + |x 1| * col 1 + |x 2| * col 2 := by
+      simp only [norm_smul, Real.norm_eq_abs, col]
     _ ≤ r*col 0 + r*col 1 + r*col 2 :=
       add_le_add (add_le_add (mul_le_mul_of_nonneg_right (hx 0) (hcol 0))
         (mul_le_mul_of_nonneg_right (hx 1) (hcol 1))) (mul_le_mul_of_nonneg_right (hx 2) (hcol 2))
     _ = r*(col 0 + col 1 + col 2) := by ring
     _ ≤ _ := mul_le_mul_of_nonneg_left colSum hr
 
-/-- The two matrix Frobenius bounds and the bounds on representative origins
-already imply every coordinate estimate needed for the finite shift search. -/
+/-- Frobenius bounds on the basis and inverse basis, together with bounds
+on representative origins, give the coordinate estimates for the finite shift search. -/
 theorem Frame.bounds_of_frobenius {q : ℕ} (F : Frame q) (P : Polycube)
     (basis : (∑ j : Axis, ‖F.basis (EuclideanSpace.single j (1 : ℝ))‖^2) ≤ (1000*(P.cells.card : ℝ))^2)
     (inverse : (∑ j : Axis, ‖F.basis.symm (EuclideanSpace.single j (1 : ℝ))‖^2) ≤ 10^2)

@@ -1,46 +1,13 @@
 module
 
-public import Mathlib
+public import IsohedralPolycube.Defs
 
 @[expose] public section
 
-/-! The abstract and periodic tilings below take place in Euclidean three-space.
-The cell, radius and lattice bounds are separated from the group-action proof.
-The manuscript proposes geometric inputs to the frame-extraction argument. -/
+/-! Bounded coverage, packing, and tile actions for periodic tilings of Euclidean three-space. -/
 noncomputable section
 
 namespace IsohedralPolycube
-
-abbrev Axis := Fin 3
-abbrev V := EuclideanSpace ℝ Axis
-abbrev Z3 := Axis → ℤ
-abbrev Rigid := V ≃ᵢ V
-
-/-- Centred at the lattice points; closed cubes may touch on partial faces. -/
-def cube (c : Z3) : Set V := {x | ∀ k, |x k - (c k : ℝ)| ≤ 1/2}
-
-def centre (s : Finset Z3) : V := WithLp.toLp 2
-  (fun k => (∑ c ∈ s, (c k : ℝ)) / (s.card : ℝ))
-
-def shape (s : Finset Z3) : Set V := {x | ∃ c ∈ s, x + centre s ∈ cube c}
-
-def adjacent (a b : Z3) : Prop := ∃ k : Axis,
-  |a k - b k| = 1 ∧ ∀ j, j ≠ k → a j = b j
-
-structure Polycube where
-  cells : Finset Z3
-  nonempty : cells.Nonempty
-  connected : ∀ a b : {z // z ∈ cells},
-    Relation.ReflTransGen (fun x y : {z // z ∈ cells} => adjacent x.1 y.1) a b
-
-/-- One can move any base tile to the given placement of P, conjugating the whole
-symmetry group. Transitivity from this base point is equivalent to pairwise
-transitivity by composing a symmetry with the inverse of another. -/
-def HasIsohedralTiling (P : Set V) : Prop :=
-  ∃ (I : Type) (T : I → Set V) (base : I), T base = P ∧
-    (∀ x, ∃ i, x ∈ T i) ∧
-    (∀ i j, i ≠ j → Disjoint (interior (T i)) (interior (T j))) ∧
-    ∀ i, ∃ (g : Rigid) (σ : Equiv.Perm I), σ base = i ∧ ∀ j, g '' T j = T (σ j)
 
 /-- Addition of a vector as a bijective Euclidean isometry. -/
 def slide (v : V) : Rigid := IsometryEquiv.addRight v
@@ -119,6 +86,10 @@ theorem reduce_cell (x : V) : ∃ z : Z3, x - F.shift z ∈ F.cell := by
 
 def rep (P : Set V) (i : Fin q) := F.move i '' P
 
+@[simp] theorem rep_base (P : Set V) : F.rep P F.base = P := by
+  rw [rep, F.base_move]
+  exact Set.image_id P
+
 def tile (P : Set V) (j : Fin q × Z3) := translate (F.shift j.2) (F.rep P j.1)
 
 def Small (n : ℕ) (z : Z3) : Prop := ∀ k, |(z k : ℝ)| ≤ 200000 * (n : ℝ)
@@ -188,7 +159,8 @@ theorem acts {P} (a : F.ActionTable P) (i : Fin q) (w : Z3) :
     rw [translate_twice, translate_twice]
     change translate _ _ = translate (F.shift (a.linear i z + (a.correction i j+w))) _
     simp only [shift_add]
-    congr 1 <;> abel
+    congr 1
+    abel
 
 structure LocalChecks (P : Set V) (n : ℕ) : Prop where
   cover : ∀ y ∈ F.cell, ∃ i z, Small n z ∧ y ∈ F.tile P (i,z)
@@ -260,7 +232,7 @@ theorem sound {P n} (b : F.Bounds P n) (a : F.ActionTable P)
     (h : F.LocalChecks P n) : HasIsohedralTiling P := by
   refine ⟨Fin q × Z3, F.tile P, (F.base,0), ?_, F.global_cover h,
     fun _ _ hne => F.global_pack b h hne, ?_⟩
-  · simp [tile, rep, F.base_move]
+  · simp only [tile, shift_zero, translate_zero, rep_base]
   · rintro ⟨i,w⟩; exact F.acts a i w
 
 end Frame

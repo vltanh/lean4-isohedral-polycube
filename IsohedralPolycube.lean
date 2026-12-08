@@ -18,5 +18,6 @@ public import IsohedralPolycube.PhysicalSentence
 public import IsohedralPolycube.PhysicalCorrectness
 
 public import IsohedralPolycube.QuantifierElimination
+public import IsohedralPolycube.FeasibilityElimination
 public import IsohedralPolycube.BoundedElimination
 public import IsohedralPolycube.PolynomialDecision

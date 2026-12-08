@@ -4,7 +4,7 @@ public import IsohedralPolycube.Parametric
 
 @[expose] public section
 noncomputable section
-local attribute [instance] Classical.propDecidable
+attribute [local instance] Classical.propDecidable
 namespace IsohedralPolycube.Search.Projection.Parametric
 open Polynomial
 
@@ -42,7 +42,8 @@ theorem poly_mul {p q : Env → ℝ[X]} (hp : Poly p) (hq : Poly q) : Poly (fun 
   obtain ⟨B,hb⟩ := hq.bounded
   exact ⟨⟨A+B,fun v => (natDegree_mul_le).trans (Nat.add_le_add (ha v) (hb v))⟩,fun j => by
     simp only [coeff_mul]
-    exact scalar_sum (Finset.antidiagonal j) (fun t => scalar_mul (hp.coeff t.1) (hq.coeff t.2))⟩
+    exact scalar_sum (Finset.HasAntidiagonal.antidiagonal j)
+      (fun t => scalar_mul (hp.coeff t.1) (hq.coeff t.2))⟩
 
 theorem poly_one : Poly (fun _ => (1 : ℝ[X])) := by simpa using poly_C (scalar_rat 1)
 theorem poly_zero : Poly (fun _ => (0 : ℝ[X])) := by simpa using poly_C (scalar_rat 0)
@@ -78,7 +79,13 @@ theorem poly_branch {r : Env → α} (hr : FiniteValue r) {p : α → Env → �
     | leaf a => exact h a
     | test f hf y n iy ino =>
       have g : Predicate (fun v => f.TrueAt v) := ⟨f,hf,fun _ => Iff.rfl⟩
-      simpa only [Plan.run,apply_ite] using poly_if g iy ino
+      have eval : (fun v => p ((Plan.test f hf y n).run v) v) =
+          fun v => if f.TrueAt v then p (y.run v) v else p (n.run v) v := by
+        funext v
+        rw [Plan.run]
+        split_ifs <;> rfl
+      rw [eval]
+      exact poly_if g iy ino
   simpa only [hs] using go s
 
 private def lastIndex (p : Env → ℝ[X]) : ℕ → Env → ℕ
@@ -91,19 +98,19 @@ theorem finite_degree {p : Env → ℝ[X]} (hp : Poly p) : FiniteValue (fun v =>
     induction m with
     | zero => exact finite_const 0
     | succ k ih => exact finite_if (scalar_zero_test (hp.coeff (k+1))) ih (finite_const _)
-  have same (m : ℕ) (v : Env) (le : (p v).natDegree≤m) : lastIndex p m v=(p v).natDegree := by
+  have same (m : ℕ) (v : Env) (hle : (p v).natDegree ≤ m) : lastIndex p m v=(p v).natDegree := by
     induction m with
-    | zero => exact (Nat.eq_zero_of_le_zero le).symm
+    | zero => exact (Nat.eq_zero_of_le_zero hle).symm
     | succ k ih =>
       by_cases z : (p v).coeff (k+1)=0
-      · rw [lastIndex,if_pos z]
+      · rw [lastIndex, ite_eq_left z]
         apply ih
         by_contra! gt
         have deg : (p v).natDegree=k+1 := by omega
         have ne : p v≠0 := by intro e; simp [e] at deg
         exact (leadingCoeff_ne_zero.mpr ne) (by simpa [leadingCoeff,deg] using z)
-      · rw [lastIndex,if_neg z]
-        exact Nat.le_antisymm (le_natDegree_of_ne_zero z) le
+      · rw [lastIndex, ite_eq_right z]
+        exact Nat.le_antisymm (le_natDegree_of_ne_zero z) hle
   simpa only [funext (fun v => same D v (hd v))] using finite D
 
 theorem scalar_leading {p : Env → ℝ[X]} (hp : Poly p) : Scalar (fun v => (p v).leadingCoeff) :=
@@ -120,16 +127,16 @@ theorem poly_derivative {p : Env → ℝ[X]} (hp : Poly p) : Poly (fun v => (p v
 private theorem reconstruct (p : ℝ[X]) (d : ℕ) (hd : p.natDegree≤d) :
     (∑ j∈Finset.range (d+1), C (p.coeff j)*X^j)=p := by
   ext i
-  simp only [C_mul_X_pow_eq_monomial,finset_sum_coeff,coeff_monomial]
+  simp only [C_mul_X_pow_eq_monomial, finsetSum_coeff, coeff_monomial]
   by_cases hi : i<d+1
   · simp [eq_comm,Finset.mem_range.mpr hi]
-  · simp [eq_comm,Finset.mem_range,hi,coeff_eq_zero_of_natDegree_lt (show p.natDegree<i by omega)]
+  · simp [eq_comm,Finset.mem_range,hi,coeff_eq_zero_of_natDegree_lt (show p.natDegree < i by omega)]
 
 theorem poly_comp {p q : Env → ℝ[X]} (hp : Poly p) (hq : Poly q) : Poly (fun v => (p v).comp (q v)) := by
   obtain ⟨d,hd⟩ := hp.bounded
   have eqn (v : Env) := congrArg (fun r : ℝ[X] => r.comp (q v)) (reconstruct (p v) d (hd v))
   have exactSum (v : Env) : (∑ j∈Finset.range (d+1), C ((p v).coeff j)*(q v)^j)=(p v).comp (q v) := by
-    simpa [Polynomial.comp,eval₂_finset_sum] using eqn v
+    simpa [Polynomial.comp, eval₂_finsetSum] using eqn v
   simpa only [exactSum] using poly_sum (Finset.range (d+1)) (fun j => poly_mul (poly_C (hp.coeff j)) (poly_pow hq j))
 
 theorem scalar_eval {p : Env → ℝ[X]} {a : Env → ℝ} (hp : Poly p) (ha : Scalar a) :
@@ -137,7 +144,7 @@ theorem scalar_eval {p : Env → ℝ[X]} {a : Env → ℝ} (hp : Poly p) (ha : S
   obtain ⟨d,hd⟩ := hp.bounded
   have eqn (v : Env) := congrArg (Polynomial.eval (a v)) (reconstruct (p v) d (hd v))
   have exactSum (v : Env) : (∑ j∈Finset.range (d+1), (p v).coeff j*(a v)^j)=(p v).eval (a v) := by
-    simpa using eqn v
+    simpa [eval_finsetSum] using eqn v
   simpa only [exactSum] using scalar_sum (Finset.range (d+1)) (fun j => scalar_mul (hp.coeff j) (scalar_pow ha j))
 
 /-- Fixed-size long division. One pass cancels the indicated coefficient.
@@ -154,7 +161,7 @@ private theorem reduce_correct (m t : ℕ) (p q : ℝ[X]) (hq : q≠0) (qm : q.n
   | zero => exact small p (fun j _ => cut j (Nat.zero_le _))
   | succ t ih =>
     by_cases mt : m≤t
-    · rw [reduce,if_pos mt,ih]
+    · rw [reduce, ite_eq_left mt, ih]
       · apply mod_eq_of_dvd_sub
         refine ⟨-(monomial (t-m) (p.coeff t/q.coeff m)),?_⟩
         ring
@@ -171,9 +178,10 @@ private theorem reduce_correct (m t : ℕ) (p q : ℝ[X]) (hq : q≠0) (qm : q.n
           rw [show t-(t-m)=m by omega]
           have nz : q.coeff m≠0 := by simpa [leadingCoeff,qm] using (leadingCoeff_ne_zero.mpr hq)
           field_simp [nz]
+          ring
         · rw [cut j (by omega),coeff_eq_zero_of_natDegree_lt (show q.natDegree<j-(t-m) by omega)]
           ring
-    · rw [reduce,if_neg mt]
+    · rw [reduce, ite_eq_right mt]
       exact small p (fun j hj => cut j (by omega))
 
 theorem poly_mod {p q : Env → ℝ[X]} (hp : Poly p) (hq : Poly q) : Poly (fun v => p v % q v) := by
@@ -183,11 +191,13 @@ theorem poly_mod {p q : Env → ℝ[X]} (hp : Poly p) (hq : Poly q) : Poly (fun 
     | zero => exact hr
     | succ t ih =>
       by_cases mt : m≤t
-      · simp only [reduce,if_pos mt]
-        exact ih (poly_sub hr (poly_mul (poly_mono _ (by simpa [div_eq_mul_inv] using
-          scalar_mul (hr.coeff t) (scalar_inv (hq.coeff m)))) hq))
-      · simpa only [reduce,if_neg mt] using hr
-  let rem (v : Env) := if q v=0 then p v else reduce (q v).natDegree (D+1) (p v) (q v)
+      · have ratio : Scalar (fun v => (r v).coeff t / (q v).coeff m) := by
+          simpa [div_eq_mul_inv] using scalar_mul (hr.coeff t) (scalar_inv (hq.coeff m))
+        simp only [reduce, ite_eq_left mt]
+        exact ih (poly_sub hr (poly_mul (poly_mono (t - m) ratio) hq))
+      · simpa only [reduce, ite_eq_right mt] using hr
+  let rem (v : Env) := @ite _ (q v = 0) (Classical.propDecidable _) (p v)
+    (reduce (q v).natDegree (D + 1) (p v) (q v))
   have hrem : Poly rem := poly_if (poly_zero_test hq) hp (poly_branch (finite_degree hq) (fun m => closed m (D+1) hp))
   have eqn (v : Env) : rem v=p v%q v := by
     dsimp only [rem]

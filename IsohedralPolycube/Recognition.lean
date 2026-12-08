@@ -1,5 +1,6 @@
 module
 
+public import IsohedralPolycube.FormulaCode
 public import IsohedralPolycube.FrameBounds
 public import IsohedralPolycube.Bounds
 public import IsohedralPolycube.VoxelPacking
@@ -114,34 +115,6 @@ def FrameExtraction : Prop :=
 theorem Crystal.localChecks {P} (C : Crystal P) : C.f.LocalChecks (shape P.cells) P.cells.card :=
   (C.f.localChecks_iff_cover_pack C.bounds).2 ⟨C.covers, C.packs⟩
 
-/-- Interpret the explicit bounded integer disjunction in `Search.shifts`. -/
-theorem mem_shifts (m : ℕ) (z : Z3) : z ∈ Search.shifts m ↔
-    ∀ i : Axis, |z i| ≤ (m : ℤ) := by
-  -- The list is the cartesian cube of the consecutive integers -m,...,m.
-  classical
-  have line (a : ℤ) : a ∈ (List.range (2*m+1)).map (fun j => (j:ℤ)-(m:ℤ)) ↔ |a| ≤ (m:ℤ) := by
-    simp only [List.mem_map, List.mem_range, abs_le]
-    constructor
-    · rintro ⟨j,hj,rfl⟩; omega
-    · rintro ⟨hl,hr⟩
-      refine ⟨(a+(m:ℤ)).toNat, ?_, ?_⟩ <;> omega
-  constructor
-  · intro h
-    obtain ⟨a,ha,hr⟩ := List.mem_flatMap.mp h
-    obtain ⟨b,hb,hr⟩ := List.mem_flatMap.mp hr
-    obtain ⟨c,hc,rfl⟩ := List.mem_map.mp hr
-    have ha' := (line a).mp ha
-    have hb' := (line b).mp hb
-    have hc' := (line c).mp hc
-    intro i; fin_cases i <;> assumption
-  · intro h
-    apply List.mem_flatMap.mpr
-    refine ⟨z 0,(line _).mpr (h 0),?_⟩
-    apply List.mem_flatMap.mpr
-    refine ⟨z 1,(line _).mpr (h 1),?_⟩
-    apply List.mem_map.mpr
-    exact ⟨z 2,(line _).mpr (h 2),by ext k; fin_cases k <;> rfl⟩
-
 /-- Packing and coverage for the explicitly enumerated integer offsets.
 The tested Euclidean points still range over their respective sets. -/
 def Frame.IndexedChecks {q : ℕ} (F : Frame q) (P : Set V) (n : ℕ) : Prop :=
@@ -229,98 +202,7 @@ theorem sentence_correct_of_bridges (extract : FrameExtraction) (decode : Branch
     have he : C.q-1+1=C.q := by omega
     rw [he]; exact encode P s hs hc C C.localChecks
 
-/-! Bit complexity uses a single-tape Turing machine over {0,1,blank}. A step
-reads one symbol, writes one symbol and moves left or right. Accept and reject
-are distinct halting outcomes. The input has a self-delimiting binary integer
-encoding. Output below is the decision bit, so charged output length is one. -/
-abbrev Word := List Bool
-inductive Op (n : ℕ) where
-  | halt (answer : Bool)
-  | step (next : Fin (n+1)) (symbol : Option Bool) (right : Bool)
-structure Machine where
-  n : ℕ
-  rule : Fin (n+1) → Option Bool → Op n
-structure Tape where
-  left : List (Option Bool)
-  here : Option Bool
-  right : List (Option Bool)
-
-def Tape.move (t : Tape) (sym : Option Bool) (right : Bool) : Tape :=
-  if right then ⟨sym::t.left,t.right.head?.join,t.right.tail⟩
-  else ⟨t.left.tail,t.left.head?.join,sym::t.right⟩
-
-def Machine.run (m : Machine) : ℕ → Fin (m.n+1) → Tape → Option Bool
-  | 0, _, _ => none
-  | k+1, s, tape => match m.rule s tape.here with
-    | .halt b => some b
-    | .step t sym right => m.run k t (tape.move sym right)
-
-def answer (m : Machine) (w : Word) (fuel : ℕ) :=
-  m.run fuel 0 ⟨[],w.head?, w.tail.map some⟩
-
-def bits (n : ℕ) : Word := if h : n=0 then [] else decide (n%2=1)::bits (n/2)
-termination_by n
-decreasing_by exact Nat.div_lt_self (Nat.pos_of_ne_zero h) (by decide)
-
-def natCode (n : ℕ) : Word := let b := bits n; List.replicate b.length true ++ [false] ++ b
-
-def intCode (z : ℤ) : Word := [decide (z<0)] ++ natCode z.natAbs
-
-def voxelsCode (s : List Z3) : Word := natCode s.length ++ s.flatMap fun z =>
-  intCode (z 0) ++ intCode (z 1) ++ intCode (z 2)
-
-/-- Prefix codes for terms and formulas. Rational constants include a signed
-binary numerator and an unsigned, positive, binary denominator. -/
-def termCode : Term → Word
-  | .var i => [false,false] ++ natCode i
-  | .const r => [false,true] ++ intCode r.num ++ natCode r.den
-  | .add a b => [true,false] ++ termCode a ++ termCode b
-  | .mul a b => [true,true] ++ termCode a ++ termCode b
-
-def formulaCode : Formula → Word
-  | .bot => natCode 0
-  | .eq a b => natCode 1 ++ termCode a ++ termCode b
-  | .le a b => natCode 2 ++ termCode a ++ termCode b
-  | .neg a => natCode 3 ++ formulaCode a
-  | .conj a b => natCode 4 ++ formulaCode a ++ formulaCode b
-  | .disj a b => natCode 5 ++ formulaCode a ++ formulaCode b
-  | .ex i a => natCode 6 ++ natCode i ++ formulaCode a
-
-/-- This is a time bound on actual Turing computations over encoded inputs. -/
-def BinaryPolytime {A : Type} (encode : A → Word) (yes : A → Prop) : Prop :=
-  ∃ (m : Machine) (c k : ℕ), ∀ a, ∃ b, answer m (encode a) (c*((encode a).length+1)^k) = some b ∧
-    (b=true ↔ yes a)
-
-abbrev BoundedFormula := {f : Formula // f.maxVar ≤ 596 ∧ f.degree ≤ 3 ∧ f.depth ≤ 597}
-
-/-- Quantitative real quantifier elimination in the explicit binary tape model. -/
-def BoundedRealDecision : Prop := BinaryPolytime (fun f : BoundedFormula => formulaCode f.val)
-    (fun f => f.val.TrueAt (fun _ => 0))
-
-/-- Polynomial-time precomposition with the explicit function `Search.sentence`.
-A finite tape transducer writes the prefix codes by nested loops. Integer-vector
-loops have (400000*n+1)^3 entries, q≤48, and 48! is a fixed constant. No loop
-nest growing with n is needed except scanning/copying the explicit input or
-formula. All offsets, sums of integer coordinates and rational numerators have
-bit length polynomial in the input length. A multi-tape construction can be
-converted to the one-tape cost model by quadratic simulation overhead. -/
-def CompilerBound : Prop :=
-  ∀ (bound : ∀ s : List Z3, (Search.sentence s).maxVar ≤ 596 ∧
-      (Search.sentence s).degree ≤ 3 ∧ (Search.sentence s).depth ≤ 597)
-    (test : BoundedFormula → Prop),
-    BinaryPolytime (fun f : BoundedFormula => formulaCode f.val) test →
-      BinaryPolytime voxelsCode (fun s => test ⟨Search.sentence s, bound s⟩)
-
-/-- Winslow's recognition question on the promise of a nonempty, duplicate-free,
-face-connected list. Membership on invalid encodings is outside the promise. -/
-def PolynomialIsohedralRecognition : Prop :=
-    ∃ (m : Machine) (C k : ℕ), ∀ (P : Polycube) (s : List Z3),
-      s.Nodup → s.toFinset = P.cells → ∃ b,
-        answer m (voxelsCode s) (C*((voxelsCode s).length+1)^k) = some b ∧
-        (b=true ↔ HasIsohedralTiling (shape P.cells))
-
-/-- Logical composition only. Its five named premises are the remaining
-mathematical and machine-implementation obligations of the full recognizer. -/
+/-- Compose geometric extraction and interpretation with the formula writer and decider. -/
 theorem polynomialIsohedralRecognition_of_bridges
     (extract : FrameExtraction) (decode : BranchSoundness) (encode : BranchCompleteness)
     (decision : BoundedRealDecision) (compiler : CompilerBound) : PolynomialIsohedralRecognition := by

@@ -7,31 +7,12 @@ public import IsohedralPolycube.Sentence
 /-! Structural bounds on the actual first-order syntax, uniform over all voxel lists. -/
 namespace IsohedralPolycube.Search
 
-def Term.maxVar : Term → ℕ
-  | .var i => i | .const _ => 0 | .add a b | .mul a b => max a.maxVar b.maxVar
-
-def Formula.maxVar : Formula → ℕ
-  | .bot => 0 | .eq a b | .le a b => max a.maxVar b.maxVar
-  | .neg a => a.maxVar | .conj a b | .disj a b => max a.maxVar b.maxVar
-  | .ex i a => max i a.maxVar
-
-def Term.degree : Term → ℕ
-  | .var _ => 1 | .const _ => 0 | .add a b => max a.degree b.degree | .mul a b => a.degree+b.degree
-
-def Formula.degree : Formula → ℕ
-  | .bot => 0 | .eq a b | .le a b => max a.degree b.degree
-  | .neg a | .ex _ a => a.degree | .conj a b | .disj a b => max a.degree b.degree
-
-def Formula.depth : Formula → ℕ
-  | .bot | .eq _ _ | .le _ _ => 0 | .neg a => a.depth
-  | .conj a b | .disj a b => max a.depth b.depth | .ex _ a => a.depth+1
-
 private def TB (d : ℕ) (x : Term) := x.maxVar ≤ 596 ∧ x.degree ≤ d
 private def FB (h : ℕ) (f : Formula) := f.maxVar ≤ 596 ∧ f.degree ≤ 3 ∧ f.depth ≤ h
 private def VB (d : ℕ) (x : Vec) := ∀ j, TB d (x j)
 private def MB (d : ℕ) (A : Mat) := ∀ i j, TB d (A i j)
 
-private theorem cOK (a : ℚ) (d : ℕ) : TB d (.const a) := ⟨by decide,Nat.zero_le _⟩
+private theorem cOK (a : ℚ) (d : ℕ) : TB d (.const a) := ⟨Nat.zero_le _, Nat.zero_le _⟩
 private theorem tMono {a d e} (h : TB d a) (hd : d ≤ e) : TB e a := ⟨h.1,h.2.trans hd⟩
 private theorem vMono {v d e} (h : VB d v) (hd : d ≤ e) : VB e v := fun j => tMono (h j) hd
 private theorem fMono {f h k} (hf : FB h f) (hk : h ≤ k) : FB k f := ⟨hf.1,hf.2.1,hf.2.2.trans hk⟩
@@ -83,7 +64,7 @@ private theorem bindOK (xs : List ℕ) {h f} (hf : FB h f) (hv : ∀ j ∈ xs, j
     have hj := hv j (by simp)
     exact ⟨max_le hj hr.1,hr.2.1,by
       change (l.foldr Formula.ex f).depth + 1 ≤ h + (j::l).length
-      simp only [List.length_cons]; omega⟩
+      simpa only [List.length_cons, Nat.add_assoc] using Nat.add_le_add_right hr.2.2 1⟩
 
 private theorem pointOK {q f} (hq : q ≤ 48) (hf : FB 0 f) : FB 3 (allPoint (pointStart q) f) := by
   apply negOK
@@ -97,11 +78,11 @@ private theorem pointOK {q f} (hq : q ≤ 48) (hf : FB 0 f) : FB 3 (allPoint (po
 private theorem matOK (k : ℕ) (h : k+8 ≤ 596) : MB 1 (matAt k) := by
   intro i j
   have hi := i.isLt; have hj := j.isLt
-  exact ⟨by change k+3*i.val+j.val ≤ 596; omega,by decide⟩
+  exact ⟨by change k+3*i.val+j.val ≤ 596; omega, le_rfl⟩
 private theorem vecOK (k : ℕ) (h : k+2 ≤ 596) : VB 1 (vecAt k) := by
   intro j
   have hj := j.isLt
-  exact ⟨by change k+j.val ≤ 596; omega,by decide⟩
+  exact ⟨by change k+j.val ≤ 596; omega, le_rfl⟩
 private theorem invOK : MB 1 inverseVars := matOK 9 (by decide)
 private theorem basisOK : MB 1 basisVars := matOK 0 (by decide)
 private theorem rotOK {i : ℕ} (h : i < 48) : MB 1 (rotVars i) := matOK _ (by omega)

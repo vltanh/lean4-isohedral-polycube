@@ -44,8 +44,9 @@ private theorem cone_witness (G : Subgroup Rigid)
     simp only [v,map_smul,norm_smul,Real.norm_eq_abs,abs_of_pos (inv_pos.mpr bn)]
   have gt : t/2 < ‖D (b 0)‖/‖b 0‖ := by
     rw [scale] at dist
-    rw [div_eq_mul_inv,mul_comm ‖D (b 0)‖]
-    linarith
+    calc
+      _ < ‖b 0‖⁻¹ * ‖D (b 0)‖ := by linarith
+      _ = _ := by rw [div_eq_mul_inv, mul_comm]
   exact ⟨b,hb,dev,(lt_div_iff₀ bn).mp gt⟩
 
 /-- A small rotation in a discrete cocompact three-dimensional isometry
@@ -60,7 +61,7 @@ theorem small_deviation_vanishes (G : Subgroup Rigid)
   intro g hg hs
   by_contra nonzero
   let bad (a : Rigid) := 0 < rigidDeviation a ∧ rigidDeviation a < 1/2
-  have badg : bad g := ⟨lt_of_le_of_ne (rigidDeviation_nonneg g) nonzero.symm,hs⟩
+  have badg : bad g := ⟨lt_of_le_of_ne (rigidDeviation_nonneg g) (Ne.symm nonzero), hs⟩
   obtain ⟨a,ha,⟨ap,small⟩,amin⟩ := least_displacement G proper bad ⟨g,hg,badg⟩
   let D := rigidLinearOp a - ContinuousLinearMap.id ℝ V
   obtain ⟨t,tp,ts,twice,u,un,du⟩ := small_rotation_scale a ap small
@@ -79,8 +80,9 @@ theorem small_deviation_vanishes (G : Subgroup Rigid)
   have hc : c ∈ G := G.mul_mem (G.mul_mem (G.mul_mem ha hb) (G.inv_mem ha)) (G.inv_mem hb)
   have dc : rigidDeviation c ≤ rigidDeviation b := calc
     _ ≤ 2*rigidDeviation a*rigidDeviation b := rigidCommutator_deviation_le a b
-    _ ≤ _ := by nlinarith [mul_nonneg (show 0 ≤ 1-2*rigidDeviation a by linarith)
-      (rigidDeviation_nonneg b)]
+    _ ≤ _ := by
+      have ha' : 2 * rigidDeviation a ≤ 1 := by linarith
+      simpa only [one_mul] using mul_le_mul_of_nonneg_right ha' (rigidDeviation_nonneg b)
   let r := c 0 - D (b 0)
   have split : c 0 = D (b 0) + r := by dsimp [r]; abel
   have err : ‖r‖ < (t/8)*‖D (b 0)‖ := by
@@ -91,8 +93,9 @@ theorem small_deviation_vanishes (G : Subgroup Rigid)
       exact mul_pos (by positivity) dn
     · have ab : ‖a 0‖ ≤ ‖b 0‖ := by
         apply amin b hb
-        refine ⟨lt_of_le_of_ne (rigidDeviation_nonneg b) z.symm,?_⟩
-        nlinarith [mul_nonneg (show 0 ≤ 1-t by linarith) tp.le]
+        refine ⟨lt_of_le_of_ne (rigidDeviation_nonneg b) (Ne.symm z), ?_⟩
+        have ht : 0 ≤ 1 - t := by linarith
+        nlinarith [mul_nonneg ht tp.le]
       have e := rigidCommutator_error_le a b
       change ‖r‖ ≤ rigidDeviation b*‖a 0‖ + rigidDeviation c*‖b 0‖ at e
       have charge : ‖r‖ ≤ 2*rigidDeviation b*‖b 0‖ := by

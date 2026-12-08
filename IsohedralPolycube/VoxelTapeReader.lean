@@ -1,7 +1,6 @@
 module
 
 public import IsohedralPolycube.FieldTapeWriter
-public import IsohedralPolycube.GroupRecognition
 
 @[expose] public section
 
@@ -31,7 +30,9 @@ private theorem voxel_source (s : List Z3) :
   congr 1
   induction s with
   | nil => rfl
-  | cons z zs ih => simp [List.flatMap_cons,List.flatMap_append,ih,List.append_assoc]
+  | cons z zs ih =>
+    simp only [List.flatMap_cons, List.flatMap_append, List.nil_append, List.append_nil, ih]
+    simp [List.append_assoc]
 
 private inductive Mode where
   | width | delimiter | readDigit | back (b : Bool) | putDigit (b : Bool)
@@ -88,19 +89,21 @@ private theorem pull (n : ℕ) (b : Bool) (L R : Cells) :
   let S := some false :: some b :: R
   let U := ones n ++ none :: L
   have a : Steps rule .width (lookR L (some true::(ones n++S))) 1 .delimiter
-      (lookR (none::L) (ones n++S)) := Steps.one rfl
+      (lookR (none::L) (ones n++S)) := Steps.one (c := none) (r := true) rfl
   have c := headerScan n (none::L) S
   have d : Steps rule .delimiter (lookR U S) 1 .readDigit (lookR (some true::U) (some b::R)) :=
-    Steps.one rfl
+    Steps.one (c := some true) (r := true) rfl
   have e : Steps rule .readDigit (lookR (some true::U) (some b::R)) 1 (.back b)
-      (lookL (some true::U) (some false::R)) := Steps.one rfl
+      (lookL (some true::U) (some false::R)) := Steps.one (c := some false) (r := false) rfl
   have f : Steps rule (.back b) (lookL (some true::U) (some false::R)) (n+1) (.back b)
       (lookL (none::L) (some true::(ones n++some false::R))) := by
     simpa [U] using backScan (n+1) b (none::L) (some false::R)
   have g : Steps rule (.back b) (lookL (none::L) (some true::(ones n++some false::R))) 1 (.putDigit b)
-      (lookR (some false::L) (some true::(ones n++some false::R))) := Steps.one rfl
+      (lookR (some false::L) (some true::(ones n++some false::R))) :=
+    Steps.one (c := some false) (r := true) rfl
   have h : Steps rule (.putDigit b) (lookR (some false::L) (some true::(ones n++some false::R))) 1 .width
-      (lookR (some b::some false::L) (ones n++some false::R)) := Steps.one rfl
+      (lookR (some b::some false::L) (ones n++some false::R)) :=
+    Steps.one (c := some b) (r := true) rfl
   convert (((((a.append c).append d).append e).append f).append g).append h using 1 <;> omega
 
 private def packed (ds : Word) := List.replicate ds.length true ++ false :: ds
@@ -110,7 +113,7 @@ private theorem frame (ds : Word) (L R : Cells) :
     Steps rule .width (lookR L (syms (packed ds) ++ R)) (fieldClock ds.length) .sign
       (lookR ((syms (digits ds)).reverse ++ L) R) := by
   induction ds generalizing L with
-  | nil => exact Steps.one rfl
+  | nil => exact Steps.one (c := some true) (r := true) rfl
   | cons b ds ih =>
     have a := pull ds.length b L (syms ds ++ R)
     have eq : syms (packed ds) ++ R = ones ds.length ++ some false :: (syms ds ++ R) := by
@@ -128,7 +131,7 @@ private theorem signedFrame (z : ℤ) (L R : Cells) :
   let b := decide (z<0)
   let ds := bits z.natAbs
   have a : Steps rule .sign (lookR L (some b :: (syms (packed ds) ++ R))) 1 .width
-      (lookR (some b::L) (syms (packed ds) ++ R)) := Steps.one rfl
+      (lookR (some b::L) (syms (packed ds) ++ R)) := Steps.one (c := some b) (r := true) rfl
   simpa [signed,intCode,natCode,packed,b,ds,List.reverse_cons,List.append_assoc] using
     a.append (frame ds (some b::L) R)
 
@@ -158,8 +161,9 @@ private theorem sameList (zs : List ℤ) : (zs.flatMap signed).length = (zs.flat
   | cons z zs ih => simp [List.flatMap_cons,sameSigned,ih]
 
 theorem records_length (s : List Z3) : (records s).length = (voxelsCode s).length := by
-  rw [voxel_source]
-  simp [records,natCode,sameList,lenDigits]; omega
+  rw [voxel_source, records, List.length_append, List.length_append, sameList, lenDigits]
+  simp [natCode]
+  omega
 
 private def budget (l : ℕ) := l^2+3*l
 private theorem add_budget (a b : ℕ) : budget a + budget b ≤ budget (a+b) := by
@@ -184,12 +188,12 @@ private theorem rewind (w : Word) :
     Steps rule .sign (lookR ((syms w).reverse ++ [none]) [none]) (w.length+2) .done
       (lookR [none] (syms w ++ [none])) := by
   have a : Steps rule .sign (lookR ((syms w).reverse ++ [none]) [none]) 1 .rewind
-      (lookL ((syms w).reverse ++ [none]) [none]) := Steps.one rfl
+      (lookL ((syms w).reverse ++ [none]) [none]) := Steps.one (c := none) (r := false) rfl
   have b : Steps rule .rewind (lookL ((syms w).reverse ++ [none]) [none]) w.length .rewind
       (lookL [none] (syms w ++ [none])) := by
     simpa using walkL rule .rewind (fun _ => rfl) w.reverse [none] [none]
   have c : Steps rule .rewind (lookL [none] (syms w ++ [none])) 1 .done
-      (lookR [none] (syms w ++ [none])) := Steps.one rfl
+      (lookR [none] (syms w ++ [none])) := Steps.one (c := none) (r := true) rfl
   convert (a.append b).append c using 1 <;> omega
 
 /-- Parse the original voxel word in place on the binary tape, retaining
@@ -243,15 +247,3 @@ theorem compilerBound_of_record_tree_writer (middle : PolynomialWriter records
   exact binaryPolytime_precompose voxelsCode records id _ records_writer recordDecision
 
 end IsohedralPolycube.VoxelTape
-
-namespace IsohedralPolycube
-
-/-- The input parser and syntax encoder are native binary one-tape machines.
-The middle pass supplies the formula events computed from the parsed records. -/
-theorem polynomialRecognition_of_record_tree_writer_and_decision (decision : BoundedRealDecision)
-    (middle : PolynomialWriter VoxelTape.records (fun s => FieldTape.treeTape (Search.sentence s))) :
-    PolynomialIsohedralRecognition :=
-  polynomialRecognition_of_extraction frameExtraction decision
-    (VoxelTape.compilerBound_of_record_tree_writer middle)
-
-end IsohedralPolycube

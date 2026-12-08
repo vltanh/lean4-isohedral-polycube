@@ -44,6 +44,7 @@ theorem frameExtraction_of_lattice (latticeTheorem : CrystallographicLattice3) :
     have hm : A (zvec z) ∈ latticeVectors B := same.symm ▸
       (show A (zvec z) ∈ latticeVectors A from ⟨z,rfl⟩)
     obtain ⟨w,hw⟩ := hm
+    change B (zvec w) = A (zvec z) at hw
     exact ⟨i,w,by rw [hw]; exact hz⟩
   obtain ⟨q,F,small,eq,⟨a⟩,covers,packs⟩ :=
     periodic_frame_of_translation_cosets P G B lattice cosets cover pack
@@ -112,8 +113,8 @@ theorem sentence_iff_isohedral (P : Polycube) (s : List Z3) (hs : s.Nodup)
     (Search.sentence s).TrueAt (fun _ => 0) ↔ HasIsohedralTiling (shape P.cells) :=
   sentence_correct_of_extraction frameExtraction P s hs hc
 
-/-- The remaining hypotheses for polynomial time concern only the two
-tape computations. All Euclidean geometry and all search bounds are derived. -/
+/-- A writer for the explicit sentence and a bounded real decision machine
+give a polynomial-time recognizer on the original voxel input. -/
 theorem polynomialRecognition_of_writer_and_decision (decision : BoundedRealDecision)
     (writer : PolynomialWriter voxelsCode (fun s => formulaCode (Search.sentence s))) :
     PolynomialIsohedralRecognition :=

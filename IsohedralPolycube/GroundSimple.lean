@@ -72,7 +72,7 @@ private theorem both_run (f : Bool → Bool → Bool) (s : State) :
 private def flip (h : Option Glyph) : Edit Glyph :=
   match h with | some (.bit x) => ⟨true,[.bit (!x)]⟩ | _ => ⟨false,[]⟩
 
-def simple : Token → Cmd Reg Glyph
+@[no_expose] def simple : Token → Cmd Reg Glyph
   | .bit b => one .payload (fun _ => ⟨false,[.bit b]⟩)
   | .var _ => .edit inc
   | .bot => one .bools (fun _ => ⟨false,[.bit false]⟩)
@@ -90,10 +90,11 @@ theorem simple_run (t : Token) (s : State) (ok : simpleTag t=true) :
   | var => exact ⟨1,by decide,inc_run s⟩
   | conj => exact both_run _ _
   | disj => exact both_run _ _
-  | bot => exact ⟨1,by decide,boolEdit _ s _ rfl⟩
+  | bot =>
+    exact ⟨1, by decide, boolEdit (fun _ => ⟨false, [.bit false]⟩) s (false :: s.bools) rfl⟩
   | ex i =>
-    refine ⟨1,by decide,boolEdit _ s _ ?_⟩
-    cases s.bools <;> rfl
+    exact ⟨1, by decide, boolEdit (fun _ => ⟨true, [.bit false]⟩) s (false :: s.bools.tail)
+      (by cases s.bools <;> rfl)⟩
   | neg =>
     rcases s with ⟨p,ns,bs⟩
     cases bs with

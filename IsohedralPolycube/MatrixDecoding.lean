@@ -16,12 +16,12 @@ open Search Matrix
 private abbrev RM := Matrix Axis Axis ℝ
 private abbrev IM := Matrix Axis Axis ℤ
 
-theorem mat_compose (a b : RM) (x : V) :
+theorem mat_compose (a b : Matrix Axis Axis ℝ) (x : V) :
     matPoint a (matPoint b x) = matPoint (a*b) x := by
   ext i
   simp [matPoint, Matrix.mul_apply, Axis, Fin.sum_univ_succ] <;> ring
 
-theorem mat_identity (x : V) : matPoint (1 : RM) x = x := by
+theorem mat_identity (x : V) : matPoint (1 : Matrix Axis Axis ℝ) x = x := by
   ext i
   fin_cases i <;> simp [matPoint, Matrix.one_apply]
 
@@ -54,7 +54,7 @@ theorem selfProd (x : V) : scalarProd x x = ‖x‖^2 := by
   rw [EuclideanSpace.real_norm_sq_eq]
   simp [scalarProd, Axis, Fin.sum_univ_succ, pow_two, add_assoc]
 
-theorem transposeDot (a : RM) (x y : V) :
+theorem transposeDot (a : Matrix Axis Axis ℝ) (x y : V) :
     scalarProd (matPoint a x) y = scalarProd x (matPoint a.transpose y) := by
   simp [scalarProd, matPoint, Matrix.transpose_apply] <;> ring
 
@@ -102,7 +102,7 @@ private theorem lattice_action (B Q : RM) (hn : B.det ≠ 0) (orth : Q.transpose
     ext i j
     have eqn := congrArg (fun t : V => t i) (hcol j)
     simpa [Matrix.mul_apply, Axis, Fin.sum_univ_succ, matPoint, matrixColumn, zvec,
-      mr,m, Matrix.map_apply, add_assoc] using eqn
+      mr,m, Matrix.map, add_assoc] using eqn
   have deteq := congrArg Matrix.det comm
   have castdet : (m.det : ℝ) = mr.det := Int.cast_det m
   rw [Matrix.det_mul, Matrix.det_mul, ← castdet, mul_comm B.det] at deteq
@@ -137,7 +137,8 @@ theorem matrixDecoding : MatrixDecoding := by
     move := fun i => (orthoRigid (Q i) (charts i).1).trans (slide (t i))
     base := base
     base_move := by
-      ext x
+      apply IsometryEquiv.ext
+      intro x
       change matPoint (coefficients v (rotVars 0)) x + numericPoint v (offsetVars 0) = x
       rw [qzero,tzero,mat_identity,add_zero] }
   have c : FrameCoordinates F v := by

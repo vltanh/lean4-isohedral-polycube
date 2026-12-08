@@ -5,8 +5,8 @@ public import IsohedralPolycube.Geometry
 @[expose] public section
 
 /-! A first-order sentence for the finite search. Variable indices are reused in
-separate branches. The universal point variables are bound INSIDE the integer
-shift disjunction when testing whether two whole tiles coincide. -/
+separate branches. The action test chooses an integer shift for each
+whole-tile equality before quantifying over spatial points. -/
 namespace IsohedralPolycube
 namespace Search
 
@@ -17,6 +17,25 @@ inductive Formula where
   | bot | eq (a b : Term) | le (a b : Term) | neg (f : Formula)
   | conj (f g : Formula) | disj (f g : Formula) | ex (i : ℕ) (f : Formula)
   deriving Repr
+
+def Term.maxVar : Term → ℕ
+  | .var i => i | .const _ => 0 | .add a b | .mul a b => max a.maxVar b.maxVar
+
+def Formula.maxVar : Formula → ℕ
+  | .bot => 0 | .eq a b | .le a b => max a.maxVar b.maxVar
+  | .neg a => a.maxVar | .conj a b | .disj a b => max a.maxVar b.maxVar
+  | .ex i a => max i a.maxVar
+
+def Term.degree : Term → ℕ
+  | .var _ => 1 | .const _ => 0 | .add a b => max a.degree b.degree | .mul a b => a.degree+b.degree
+
+def Formula.degree : Formula → ℕ
+  | .bot => 0 | .eq a b | .le a b => max a.degree b.degree
+  | .neg a | .ex _ a => a.degree | .conj a b | .disj a b => max a.degree b.degree
+
+def Formula.depth : Formula → ℕ
+  | .bot | .eq _ _ | .le _ _ => 0 | .neg a => a.depth
+  | .conj a b | .disj a b => max a.depth b.depth | .ex _ a => a.depth+1
 
 namespace Term
 noncomputable def val (v : ℕ → ℝ) : Term → ℝ
@@ -29,8 +48,10 @@ def Formula.TrueAt (v : ℕ → ℝ) : Formula → Prop
   | .neg f => ¬ f.TrueAt v | .conj f g => f.TrueAt v ∧ g.TrueAt v
   | .disj f g => f.TrueAt v ∨ g.TrueAt v | .ex i f => ∃ r : ℝ, f.TrueAt (Function.update v i r)
 
-def allF {α} (xs : List α) (p : α → Formula) := xs.foldr (fun x f => .conj (p x) f) (.neg .bot)
-def anyF {α} (xs : List α) (p : α → Formula) := xs.foldr (fun x f => .disj (p x) f) .bot
+def allF {α} (xs : List α) (p : α → Formula) : Formula :=
+  xs.foldr (fun x f => .conj (p x) f) (.neg .bot)
+def anyF {α} (xs : List α) (p : α → Formula) : Formula :=
+  xs.foldr (fun x f => .disj (p x) f) .bot
 def both := Formula.conj
 def implies (a b : Formula) := Formula.disj (.neg a) b
 def iffF (a b : Formula) := both (implies a b) (implies b a)
@@ -58,7 +79,7 @@ def frobenius (a : Mat) (r : ℚ) := Formula.le
   (sum3 fun i => dot (a i) (a i)) (.const (r*r))
 
 def boundedIntegers (m : ℕ) : List ℤ :=
-  (List.range (2*m+1)).map fun j => (j : ℤ)-(m : ℤ)
+  (List.range (2*m+1)).map fun j : ℕ => (j : ℤ) - (m : ℤ)
 
 /-- Explicit cartesian cube of integer offsets. -/
 def shifts (m : ℕ) : List Z3 :=
@@ -163,4 +184,36 @@ theorem allF_spec {α} (xs : List α) (p : α → Formula) (v) :
     simp [ih]
 
 end Search
+
+/-- Interpret the explicit bounded integer disjunction in `Search.shifts`. -/
+theorem mem_shifts (m : ℕ) (z : Z3) : z ∈ Search.shifts m ↔
+    ∀ i : Axis, |z i| ≤ (m : ℤ) := by
+  -- The list is the Cartesian cube of all integers between −m and m.
+  classical
+  have line (a : ℤ) :
+      a ∈ (List.range (2*m+1)).map (fun j : ℕ => (j : ℤ) - (m : ℤ)) ↔ |a| ≤ (m : ℤ) := by
+    simp only [List.mem_map, abs_le]
+    constructor
+    · rintro ⟨j, hj, rfl⟩
+      have hj' := List.mem_range.mp hj
+      omega
+    · rintro ⟨hl,hr⟩
+      refine ⟨(a + (m : ℤ)).toNat, List.mem_range.mpr ?_, ?_⟩ <;> omega
+  constructor
+  · intro h
+    obtain ⟨a,ha,hr⟩ := List.mem_flatMap.mp h
+    obtain ⟨b,hb,hr⟩ := List.mem_flatMap.mp hr
+    obtain ⟨c,hc,rfl⟩ := List.mem_map.mp hr
+    have ha' := (line a).mp ha
+    have hb' := (line b).mp hb
+    have hc' := (line c).mp hc
+    intro i; fin_cases i <;> assumption
+  · intro h
+    apply List.mem_flatMap.mpr
+    refine ⟨z 0,(line _).mpr (h 0),?_⟩
+    apply List.mem_flatMap.mpr
+    refine ⟨z 1,(line _).mpr (h 1),?_⟩
+    apply List.mem_map.mpr
+    exact ⟨z 2,(line _).mpr (h 2),by ext k; fin_cases k <;> rfl⟩
+
 end IsohedralPolycube

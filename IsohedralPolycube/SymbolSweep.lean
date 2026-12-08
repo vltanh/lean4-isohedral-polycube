@@ -46,9 +46,9 @@ private theorem count {Q A} [Fintype Q] [Fintype A] (p : Program Q A) (q : Q) (r
   | zero => rfl
   | succ n ih =>
     have hmin : min (i+1) (Fintype.card A) = i+1 := Nat.min_eq_left (by omega)
-    simp only [List.replicate_succ,List.cons_append,FiniteSweep.eval,machine,if_true,
-      hmin,List.nil_append]
-    convert ih (i+1) (by omega) using 1 <;> congr 2 <;> omega
+    simp only [List.replicate_succ, List.cons_append, FiniteSweep.eval, machine, ite_true,
+      hmin, List.nil_append]
+    simpa only [Nat.add_assoc, Nat.add_comm 1 n] using ih (i+1) (by omega)
 
 private theorem computes {Q A} [Fintype Q] [Fintype A] (p : Program Q A) (as : List A) (q : Q) :
     FiniteSweep.eval (machine p) (q,0) (encode as) = eval p q as := by
@@ -59,9 +59,12 @@ private theorem computes {Q A} [Fintype Q] [Fintype A] (p : Program Q A) (as : L
     have split : encode (a::as) = List.replicate i.val true ++ false :: encode as := by
       simp [encode,glyph,i,List.flatMap_cons,List.append_assoc]
     rw [split]
-    have pass := count p q (false::encode as) 0 i.val (by simpa using i.isLt.le)
+    have pass := count p q (false::encode as) 0 i.val (by simp [i.isLt.le])
     simp only [Nat.zero_add] at pass
-    rw [pass]
+    have start : (0 : Fin (Fintype.card A+1)) = ⟨0, Nat.succ_pos _⟩ := by
+      apply Fin.ext
+      simp
+    rw [start, pass]
     simp [FiniteSweep.eval,machine,i,i.isLt,eval,ih]
 
 /-- The output burst per symbol can be any finite word depending on the
@@ -85,7 +88,11 @@ theorem letters_writer {Q A B : Type} [Fintype Q] [Fintype A] [Fintype B]
   have good (xs : List A) (s : Q) : eval f s xs = encode (mapState p s xs) := by
     induction xs generalizing s with
     | nil => rfl
-    | cons x xs ih => simp [eval,mapState,f,ih,encode,List.flatMap_append]
+    | cons x xs ih =>
+      change encode (p s x).2 ++ eval f (p s x).1 xs =
+        encode ((p s x).2 ++ mapState p (p s x).1 xs)
+      rw [ih]
+      exact (List.flatMap_append ..).symm
   obtain ⟨m,C,d,h⟩ := writer f q
   exact ⟨m,C,d,fun xs => by simpa only [good] using h xs⟩
 
@@ -143,3 +150,20 @@ theorem bidirectional_writer {A Q R : Type} [Fintype A] [Fintype Q] [Fintype R]
   exact ⟨m,C,d,fun xs => h (suffixes right r xs)⟩
 
 end IsohedralPolycube.SymbolSweep
+
+namespace IsohedralPolycube.MarkedCopies
+
+open SymbolSweep
+
+theorem glyph_budget {A : Type} [Fintype A] (xs : List A) :
+    xs.length ≤ (encode xs).length ∧ (encode xs).length ≤ Fintype.card A*xs.length := by
+  induction xs with
+  | nil => simp [encode]
+  | cons a xs ih =>
+    have ha := ((Fintype.equivFin A) a).isLt
+    change _ ≤ (glyph a ++ encode xs).length ∧ (glyph a ++ encode xs).length ≤ _
+    simp only [glyph,List.length_append,List.length_replicate,List.length_cons,List.length_nil,
+      Nat.zero_add,Nat.mul_succ]
+    omega
+
+end IsohedralPolycube.MarkedCopies

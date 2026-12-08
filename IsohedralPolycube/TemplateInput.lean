@@ -20,13 +20,18 @@ inductive Token where
 def coord (j : Axis) (z : ℤ) : List Token :=
   .sign j (decide (z<0)) :: (bits z.natAbs).map (.digit j)
 
+opaque rowMarks : {xs : List Token // xs = List.replicate 200000 Token.mark} :=
+  ⟨_, rfl⟩
+
+theorem rowMarks_eq : rowMarks.val = List.replicate 200000 Token.mark := rowMarks.property
+
 def voxel (z : Z3) : List Token :=
-  .row :: List.replicate 200000 .mark ++ coord 0 (z 0) ++ coord 1 (z 1) ++ coord 2 (z 2)
+  .row :: rowMarks.val ++ coord 0 (z 0) ++ coord 1 (z 1) ++ coord 2 (z 2)
 
 def source (s : List Z3) : List Token :=
   .left :: .right :: (bits s.length).map .countBit ++ s.flatMap voxel
 
-theorem sentinels (s : List Z3) : 2 ≤ (source s).length := by simp [source]; omega
+theorem sentinels (s : List Z3) : 2 ≤ (source s).length := by simp [source]
 
 private inductive Mode where
   | countTag | countVal | sign (j : Axis) | tag (j : Axis) | val (j : Axis)
@@ -35,7 +40,7 @@ private inductive Mode where
 private def nextAxis (j : Axis) : Axis := if j=0 then 1 else if j=1 then 2 else 0
 
 private def push (j : Axis) (b : Bool) : List Token :=
-  if j=0 then .row :: List.replicate 200000 .mark ++ [.sign j b] else [.sign j b]
+  if j=0 then .row :: rowMarks.val ++ [.sign j b] else [.sign j b]
 
 private def step : Mode → Bool → Mode × List Token
   | .countTag,false => (.countVal,[])
@@ -71,9 +76,12 @@ private theorem all_rows (xs : List Z3) :
   | cons z xs ih =>
     have eq : (coordinates (z::xs)).flatMap signed =
         signed (z 0) ++ signed (z 1) ++ signed (z 2) ++ (coordinates xs).flatMap signed := by
-      simp [coordinates,List.flatMap_cons,List.flatMap_append,List.append_assoc]
-    rw [eq,signed_field,signed_field,signed_field,show nextAxis (nextAxis (nextAxis 0))=0 from rfl,ih]
-    simp [voxel,coord,push,nextAxis,List.flatMap_cons,List.append_assoc]
+      simp [coordinates, List.flatMap_cons, List.append_assoc]
+    simp only [eq, List.append_assoc, signed_field, show nextAxis (nextAxis (nextAxis 0)) = 0 from rfl, ih]
+    simp only [show nextAxis 0 = 1 from rfl, show nextAxis 1 = 2 from rfl, voxel, coord, push,
+      List.flatMap_cons, ite_true, ite_eq_right (by decide : (1 : Axis) ≠ 0),
+      ite_eq_right (by decide : (2 : Axis) ≠ 0)]
+    simp only [List.cons_append, List.append_assoc, List.nil_append]
 
 private noncomputable def out (xs : List Token) := encode (xs.map some)
 

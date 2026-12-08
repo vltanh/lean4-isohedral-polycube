@@ -1,6 +1,6 @@
 module
 
-public import IsohedralPolycube.FrameFeasibility
+public import IsohedralPolycube.FormulaCode
 
 @[expose] public section
 noncomputable section
@@ -18,7 +18,11 @@ theorem eval_fiber (t : Term) (i : ℕ) (v : ℕ → ℝ) (x : ℝ) :
     (fiberTerm i v t).eval x = t.val (Function.update v i x) := by
   induction t with
   | const => simp [fiberTerm,Term.val]
-  | var j => by_cases e : j=i <;> simp [fiberTerm,Term.val,Function.update,e,eq_comm]
+  | var j =>
+    by_cases e : j = i
+    · subst j
+      simp [fiberTerm, Term.val]
+    · simp [fiberTerm, Term.val, Ne.symm e, Function.update_of_ne e]
   | add a b ha hb => simp [fiberTerm,Term.val,ha,hb]
   | mul a b ha hb => simp [fiberTerm,Term.val,ha,hb]
 
@@ -67,8 +71,8 @@ theorem cell_witness_for (R : Finset ℝ) (x : ℝ) (between : ℝ → ℝ → �
           unfold inCell
           constructor <;> constructor <;> intro h' <;> linarith [ha.2,hb.2]
     · refine ⟨a+1,?_,?_⟩
-      · have hm : a+1 ∈ R.image (·+1) := Finset.mem_image.mpr ⟨a,ha.1,rfl⟩
-        simp [sampleWith,hm]
+      · apply Finset.mem_union_left
+        exact Finset.mem_union_right _ (Finset.mem_image.mpr ⟨a, ha.1, rfl⟩)
       · intro z hz
         have below : z<x := by
           rcases lt_or_gt_of_ne (distinct z hz) with h|h
@@ -155,28 +159,5 @@ theorem fiber_samples_iff (f : Formula) (hf : f.depth=0) (i : ℕ) (v : ℕ → 
     obtain ⟨y,hy,c⟩ := cell_witness_for (fiberRoots i v f) x (fun a b => (a+b)/2) (by intro a _ b _ ab; constructor <;> linarith)
     exact ⟨y,hy,(fiber_constant f hf i v c).mp hx⟩
   · rintro ⟨x,_,hx⟩; exact ⟨x,hx⟩
-
-/-- The remaining real feasibility question can be lifted over 593 base
-coordinates by checking a finite fiber in the last coordinate. -/
-theorem pooled_fiber_iff (P : Polycube) (s : List Z3) (hs : s.Nodup) (hc : s.toFinset=P.cells) :
-    HasIsohedralTiling (shape P.cells) ↔ ∃ v : ℕ → ℝ, (∀ k, 593≤k → v k=0) ∧
-      ∃ x ∈ cellSamples (fiberRoots 593 v (pooledMatrix s)),
-        (pooledMatrix s).TrueAt (Function.update v 593 x) := by
-  rw [← pooledMatrix_iff_isohedral P s hs hc]
-  constructor
-  · rintro ⟨w,hw,hf⟩
-    let v := Function.update w 593 0
-    refine ⟨v,?_,(fiber_samples_iff _ (pooledMatrix_quantifier_free s) _ v).mp ?_⟩
-    · intro k hk
-      by_cases h : k=593
-      · simp [v,h]
-      · simp [v,h,Function.update_of_ne,hw k (by omega)]
-    · refine ⟨w 593,?_⟩
-      have e : Function.update v 593 (w 593)=w := by
-        funext k; by_cases h : k=593 <;> simp [v,h,Function.update_of_ne]
-      rwa [e]
-  · rintro ⟨v,hv,x,_,h⟩
-    exact ⟨_,fun k hk => by
-      rw [Function.update_of_ne (show k≠593 by omega)]; exact hv k (by omega),h⟩
 
 end IsohedralPolycube.Search.Projection

@@ -1,11 +1,13 @@
 module
+public import IsohedralPolycube.GridValues
+public import IsohedralPolycube.SourceValues
 public import IsohedralPolycube.SyntaxAgreement
 @[expose] public section
 namespace IsohedralPolycube.MemberAgreement
 open PhysicalSource PhysicalTerms PhysicalSentence TemplateSyntax PositionValues SourceValues GridValues SyntaxAgreement Search
 
-def VecAt {A} (x : V A) (w : List A) (y : Vec) := ∀ j, T ((x j).tree w) (y j)
-def MatAt {A} (x : M A) (w : List A) (y : Mat) := ∀ i j, T ((x i j).tree w) (y i j)
+def VecAt {A} (x : PhysicalSentence.V A) (w : List A) (y : Vec) := ∀ j, T ((x j).tree w) (y j)
+def MatAt {A} (x : PhysicalSentence.M A) (w : List A) (y : Mat) := ∀ i j, T ((x i j).tree w) (y i j)
 
 theorem vec_ok {A} (x : Vec) (w : List A) : VecAt (vec x) w x := fun _ => .refl _
 theorem mat_ok {A} (x : Mat) (w : List A) : MatAt (matrix x) w x := fun _ _ => .refl _
@@ -39,7 +41,7 @@ theorem scaled_centroid (s : List Z3) (j : Axis) (hn : 0<(s.length : ℝ)) :
   field_simp
 
 theorem member_ok {A} (r : A → Cell) {w : List A} {s : List Z3} (good : w.map r=cells s)
-    (o : Bool) {x : V A} {y : Vec} (pt : VecAt x w y) :
+    (o : Bool) {x : PhysicalSentence.V A} {y : Vec} (pt : VecAt x w y) :
     F ((PhysicalSentence.member r o x).tree w) (Search.member s o y) := by
   let rs := positions (picked (row ∘ r)) w
   let rr := r ∘ (Prod.fst : A×Bool → A)
@@ -56,7 +58,9 @@ theorem member_ok {A} (r : A → Cell) {w : List A} {s : List Z3} (good : w.map 
   have ug : u.map rr=cells s := by
     simpa [rr,List.map_map] using (congrArg (List.map r) ub).trans good
   have sn : 0<(s.length : ℝ) := by
-    have mem : z u ∈ s := data ▸ List.mem_map_of_mem z hu
+    have mem : z u ∈ s := by
+      rw [← data]
+      exact List.mem_map.mpr ⟨u, hu, rfl⟩
     have : s≠[] := fun eq => by simp [eq] at mem
     exact_mod_cast List.length_pos_iff.mpr this
   let n := (count rr).tree u
@@ -71,7 +75,10 @@ theorem member_ok {A} (r : A → Cell) {w : List A} {s : List Z3} (good : w.map 
   have cb : c.maxVar=0 ∧ c.degree=0 := centroid_closed rr u j
   have ab : a.maxVar=0 ∧ a.degree=0 := FieldValues.coordinate_closed rr Prod.snd j u
   have bound (k : ℚ) : Scaled (s.length : ℝ) (.mul n (.const k)) (.const k) :=
-    ⟨fun v => by rw [Term.val,nv]; rfl,by simp [Term.maxVar,nb],by simp [Term.degree,nb]⟩
+    ⟨fun v => by
+      change n.val v * (k : ℝ) = (s.length : ℝ) * (k : ℝ)
+      rw [nv],
+      by simp [Term.maxVar, nb], by simp [Term.degree, nb]⟩
   have scaled : Scaled (s.length : ℝ) (.add (.mul n xx) (sub c (.mul n a)))
       (.add (y j) (.const (centroidCoordinate s j-(z u j:ℚ)))) := by
     refine ⟨fun v => ?_,?_,?_⟩
@@ -85,8 +92,8 @@ theorem member_ok {A} (r : A → Cell) {w : List A} {s : List Z3} (good : w.map 
   | true => exact (scaled.le sn (bound _)).neg.and (((bound _).le sn scaled).neg)
 
 theorem tile_ok {A} (r : A → Cell) {w : List A} {s : List Z3} (good : w.map r=cells s)
-    (i : ℕ) (o : Bool) {z : V A} {k : Z3} (hz : VecAt z w (integerV k))
-    {x : V A} {y : Vec} (pt : VecAt x w y) :
+    (i : ℕ) (o : Bool) {z : PhysicalSentence.V A} {k : Z3} (hz : VecAt z w (integerV k))
+    {x : PhysicalSentence.V A} {y : Vec} (pt : VecAt x w y) :
     F ((tile r i z o x).tree w) (tileAt s i k o y) :=
   member_ok r good o (undo_ok i (diff_ok pt (act_ok (mat_ok _ _) hz)))
 

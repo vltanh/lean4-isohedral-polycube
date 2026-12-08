@@ -1,0 +1,89 @@
+version: "v0.4"
+project:
+  name: "Polynomial-time recognition of isohedral polycubes"
+  description: >-
+    A polycube is a finite face-connected union of unit lattice cubes. One
+    deterministic binary single-tape Turing machine decides whether a polycube
+    given by its voxel centres admits a tile-transitive tiling of Euclidean
+    three-space, in polynomial time in the binary input length. The tiling
+    allows arbitrary real Euclidean placements, including reflections and
+    partial-face contacts. The proof reduces the problem to bounded-degree,
+    bounded-depth real formulas and eliminates quantifiers by bounded-degree
+    root sampling.
+  authors: ["The-Anh Vu-Le"]
+  license: "Apache-2.0"
+  responsible_maintainers: ["The-Anh Vu-Le"]
+
+classification:
+  arxiv: ["math.MG", "cs.CG"]
+  msc2020: ["52C22", "68Q25", "68U05"]
+
+sources:
+  - title: "Recognizing isohedral polycubes in polynomial time"
+    type: original-proof
+    relationship: other
+    location: "Companion manuscript, docs/paper/main.pdf, Theorem 1"
+  - title: "Some Open Problems in Polyomino Tilings"
+    authors: ["Andrew Winslow"]
+    type: paper
+    relationship: background
+    id: "https://andrewwinslow.com/papers/polyprobs-dlt18.pdf"
+    location: "DLT 2018, Open Problem 3"
+    note: "Poses the polynomial-time recognition problem for polycubes."
+  - title: "A Geometric Proof of Bieberbach's Theorems on Crystallographic Groups"
+    authors: ["Peter Buser"]
+    type: paper
+    relationship: background
+    id: "https://www.unige.ch/~bucherka/Affine/pdfAffine/BuserBieberbach.pdf"
+    location: "Section 3"
+    note: "Source of the geometric commutator argument for finite linear parts."
+  - title: "Algorithms in Real Algebraic Geometry"
+    authors: ["Saugata Basu", "Richard Pollack", "Marie-Françoise Roy"]
+    type: book
+    relationship: background
+    id: "https://doi.org/10.1007/3-540-33099-2"
+    note: "Background on Sturm–Tarski queries and real sign determination."
+
+related_formalizations:
+  - id: "https://github.com/TauCetiProject/TauCeti/tree/ebf906d86e5a6c030784e2bb5953412b0f166b8d/TauCeti/Algebra/Polynomial/Sturm"
+    relationship: adapts
+    note: "The signed-remainder and Sturm–Tarski proof is specialized to real polynomials."
+
+status:
+  scope: >-
+    The input is promised to be a duplicate-free voxel list of a nonempty
+    face-connected polycube. The proof covers the geometric reduction,
+    explicit binary formula compilation, bounded-depth real decision and
+    ground evaluation on a polynomially clocked single tape.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: []
+
+automation:
+  methods:
+    - method: agent
+      models: []
+      tool_setup: "Lean and Mathlib source inspection, kernel checking, and mathematical exposition."
+      cost:
+        spend_usd: "not tracked"
+  notes: "Development and verification records are in docs/CREDITS.md."
+
+fidelity:
+  divergences: >-
+    The theorem specifies explicit unit-voxel input and polynomial time in its
+    binary length. It uses the promise that the input represents a polycube.
+
+review:
+  status: agent-reviewed
+  notes: "The statement and the proof structure are checked against the companion manuscript."
+
+alignment:
+  statements:
+    - source: "Theorem 1"
+      lean: "IsohedralPolycubeChallenge.polynomial_isohedral_recognition"
+      module: "Palomar.Solution"
+      status: "proved"
+    - source: "Section 1, uniqueness of decoding"
+      lean: "IsohedralPolycubeChallenge.voxelsCode_injective"
+      module: "Palomar.Solution"
+      status: "proved"

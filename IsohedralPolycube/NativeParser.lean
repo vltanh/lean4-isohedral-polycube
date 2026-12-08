@@ -10,9 +10,17 @@ noncomputable section
 namespace IsohedralPolycube.NativeParser
 open Search NativeSyntax StackClock SymbolSweep
 
-inductive Field | tag | variable | binder | literal deriving Fintype, DecidableEq
+inductive Field | tag | variable | binder | literal deriving DecidableEq
+
+instance : Fintype Field :=
+  ⟨{.tag, .variable, .binder, .literal}, by intro f; cases f <;> simp⟩
+
 inductive Job | form | term | field (kind : Field) | sign | emit (t : Token) deriving Fintype, DecidableEq
-inductive Bank | input | work | ticks | output deriving Fintype, DecidableEq
+inductive Bank | input | work | ticks | output deriving DecidableEq
+
+instance : Fintype Bank :=
+  ⟨{.input, .work, .ticks, .output}, by intro r; cases r <;> simp⟩
+
 inductive Cell | raw (b : Bool) | job (j : Job) | tick | output (t : Option Token) deriving Fintype, DecidableEq
 inductive State | run | second (high : Bool) | width (field : Field) | payload (field : Field) (n p : Fin 598)
   deriving Fintype, DecidableEq
@@ -31,6 +39,21 @@ private def reverseGlyph : Cell → Word
 
 private def emit (f : Field) (b : Bool) : List (Option Token) := if f=.literal then [some (.bit b)] else []
 private def copied (f : Field) (s : Word) : List (Option Token) := (s.flatMap (emit f)).reverse
+
+private theorem copied_other {f : Field} (h : f ≠ .literal) (s : Word) : copied f s = [] := by
+  unfold copied
+  have empty : s.flatMap (emit f) = [] := List.flatMap_eq_nil_iff.mpr
+    (fun b _ => by simp [emit, h])
+  rw [empty]
+  rfl
+
+private theorem copied_literal (s : Word) :
+    copied .literal s = (s.map (fun b => some (.bit b))).reverse := by
+  unfold copied
+  congr 1
+  induction s with
+  | nil => rfl
+  | cons b s ih => simp [List.flatMap_cons, emit, ih]
 
 private def step (pc : State) (read pop : Bool) (push : List Job) (drop tick : Bool)
     (tokens : List (Option Token)) : Action State Bank Cell :=
@@ -57,7 +80,7 @@ private def finish (f : Field) (n : Fin 598) : List Job × List (Option Token) :
   | .binder => ([],[some (.ex (idx n))])
   | .literal => ([],[])
 
-def table : Table State Bank Cell := fun q h => match q with
+@[no_expose] def table : Table State Bank Cell := fun q h => match q with
   | .run => match h .work with
     | none => .dump .output reverseGlyph
     | some (.job .form) => step (.width .tag) false true [] false false []
@@ -102,7 +125,8 @@ private theorem instruction (q pc : State) (src : Word) (jobs : List Job) (n : �
     next table (cfg q src jobs n out)=.inl (cfg pc (if r then src.tail else src)
       (push++(if p then jobs.tail else jobs)) ((if d then n-1 else n)+(if u then 1 else 0)) (add++out)) := by
   unfold next
-  rw [h]; dsimp only [step]
+  simp only [show (cfg q src jobs n out).pc = q from rfl, h]
+  dsimp only [step]
   congr 2; funext k
   cases k with
   | input => cases r <;> simp [cfg,Edit.apply,List.map_tail]
@@ -176,7 +200,8 @@ private theorem number (f : Field) (n : ℕ) (src : Word) (jobs : List Job) (out
       (Moves.one (by simpa [h'] using zero))) (by simpa [d,magnitude_bits] using rest))
     exact Moves.one (by simpa [List.append_assoc] using tail)
   have rev : (emit f false).reverse=emit f false := by cases f <;> rfl
-  simpa [natCode,d,w,h,h',copied,List.flatMap_append,List.reverse_append,List.append_assoc,rev,Nat.add_assoc]
+  simpa [natCode, d, w, h, h', copied, List.flatMap_append, List.reverse_append,
+    List.append_assoc, rev, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm]
     using res
 
 
@@ -208,11 +233,13 @@ private theorem sequence {n m w v jobs next a b}
   obtain ⟨l,hl,rest⟩ := g s j (stored a++o)
   exact ⟨k+l,Nat.add_le_add hk hl,by simpa [stored_append,List.append_assoc] using first.append rest⟩
 
-private theorem relax {n m w jobs a} (h : Reads n w jobs a) (bound : n≤m) : Reads m w jobs a := by
+private theorem relax {n m w jobs a} (h : Reads n w jobs a) (bound : n ≤ m) : Reads m w jobs a := by
   intro s j o; obtain ⟨k,hk,tr⟩ := h s j o; exact ⟨k,hk.trans bound,tr⟩
 
-private theorem empty : Reads 0 [] [] [] := fun s j o => ⟨0,by omega,by simpa [stored] using
-  (Moves.refl (p:=table) (cfg .run s j 0 o))⟩
+private theorem empty : Reads 0 [] [] [] := by
+  intro s j o
+  refine ⟨0, Nat.le_refl _, ?_⟩
+  simpa [stored] using (Moves.refl (p := table) (cfg .run s j 0 o))
 
 private theorem token (t : Token) : Reads 1 [] [.emit t] [t] := by
   intro s j o
@@ -226,7 +253,8 @@ private theorem header (n : ℕ) (hn : n≤6) :
   have inside : (sat n).val=n := Nat.min_eq_left (by omega)
   have tg : stored ((tag n).2.filterMap id)=(tag n).2 := by interval_cases n <;> rfl
   refine ⟨1+((natCode n).length+1),by omega,?_⟩
-  simpa [tg,finish,inside,copied,emit,List.flatMap_nil] using
+  rw [tg]
+  simpa [finish, inside, copied_other (by decide : Field.tag ≠ .literal)] using
     (Moves.one (by simpa using start)).append endRun
 
 private def termHeader (a b : Bool) : State × List Job × List (Option Token) :=
@@ -248,26 +276,31 @@ private theorem term_rewrite (a b : Bool) (q) (hq : (termHeader a b).1=.run) (h 
     Rewrites 2 [a,b] [.term] (termHeader a b).2.1 q := by
   intro s j o; exact ⟨2,by omega,by simpa [hq,h] using term_head a b s j o⟩
 
-private theorem variable (i : ℕ) : Reads (2+((natCode i).length+1)) ([false,false]++natCode i)
+private theorem readVariable (i : ℕ) : Reads (2+((natCode i).length+1)) ([false,false]++natCode i)
     [.term] [.var (index i)] := by
   intro s j o
   have h := term_head false false (natCode i++s) j o
   have tail := number .variable i s j o
-  exact ⟨_,le_rfl,by simpa [termHeader,finish,idx_sat,stored,copied,emit] using h.append tail⟩
+  exact ⟨_, le_rfl, by
+    simpa [termHeader, finish, idx_sat, stored, copied_other (by decide : Field.variable ≠ .literal)]
+      using h.append tail⟩
 
 private theorem literal (n : ℕ) : Reads (1+((natCode n).length+1)) (natCode n) [.field .literal]
     ((natCode n).map .bit) := by
   intro s j o
   have h := fieldStart .literal (natCode n++s) j 0 o
   have tail := number .literal n s j o
-  exact ⟨_,le_rfl,by simpa [stored,copied,emit,finish,List.map_map,Function.comp_def] using h.append tail⟩
+  exact ⟨_, le_rfl, by
+    simpa [stored, copied_literal, finish, List.map_map, Function.comp_def] using h.append tail⟩
 
 private theorem binder (i : ℕ) : Reads (1+((natCode i).length+1)) (natCode i) [.field .binder]
     [.ex (index i)] := by
   intro s j o
   have h := fieldStart .binder (natCode i++s) j 0 o
   have tail := number .binder i s j o
-  exact ⟨_,le_rfl,by simpa [stored,copied,emit,finish,idx_sat] using h.append tail⟩
+  exact ⟨_, le_rfl, by
+    simpa [stored, finish, idx_sat, copied_other (by decide : Field.binder ≠ .literal)]
+      using h.append tail⟩
 
 private theorem sign (b : Bool) : Reads 1 [b] [.sign] [.bit b] := by
   intro s j o
@@ -278,14 +311,12 @@ private theorem term_run (t : Term) :
     Reads (12*(termCode t).length) (termCode t) [.term] (NativeSyntax.term t) := by
   induction t with
   | var i =>
-    apply relax (variable i)
+    apply relax (readVariable i)
     simp [termCode]; omega
   | const q =>
     have h := follow (term_rewrite false true [.rat] rfl rfl)
       (sequence (sign (decide (q.num<0))) (sequence (literal q.num.natAbs) (literal q.den)))
-    have h' : Reads _ (termCode (.const q)) [.term] (NativeSyntax.term (.const q)) := by
-      simpa [termCode,NativeSyntax.term,intCode,List.map_append,List.append_assoc] using h
-    apply relax h'
+    apply relax (by simpa [termCode, NativeSyntax.term, intCode, List.map_append, List.append_assoc] using h)
     simp [termCode,intCode]; omega
   | add a b ia ib =>
     have h := follow (term_rewrite true false [.add] rfl rfl) (sequence ia ib)
@@ -340,22 +371,34 @@ private abbrev Letter := StackClock.Cell State Bank Cell
 private def rawData (b : Bool) : Letter := .data .input (.raw b)
 
 private theorem startup : PolynomialWriter formulaCode (fun f => code banks (start f)) := by
-  classical
-  let g : FiniteSweep.Program Unit (Fintype.card Letter) := fun _ b =>
-    ((),⟨glyph (rawData b),by simpa [encode] using (MarkedCopies.glyph_budget [rawData b]).2⟩)
+  let K := max (glyph (rawData false)).length (glyph (rawData true)).length
+  let g : FiniteSweep.Program Unit K := fun _ b =>
+    ((), ⟨glyph (rawData b), by
+      cases b
+      · exact le_max_left _ _
+      · exact le_max_right _ _⟩)
   have G (s : Word) : FiniteSweep.eval g () s=encode (s.map rawData) := by
     induction s with
     | nil => rfl
     | cons b s ih => simpa [g,FiniteSweep.eval,encode] using congrArg (glyph (rawData b)++·) ih
-  have machine : PolynomialWriter (id : Word→Word) (fun s => encode (s.map rawData)) := by
-    simpa only [funext G] using FiniteSweep.writer g ()
+  have machine : PolynomialWriter (id : Word → Word) (fun s => encode (s.map rawData)) := by
+    obtain ⟨m, C, d, run⟩ := FiniteSweep.writer g ()
+    exact ⟨m, C, d, fun s => by simpa only [G] using run s⟩
   let left : List Letter := [.pc .run,.bank .input]
   let right : List Letter := [.bank .work,.data .work (.job .form),.bank .ticks,.bank .output,
     .data .output (.output (some .zero)),.data .output (.output (some .pad)),.data .output (.output none)]
   have fixed := (TapeFraming.frame_writer (encode left) (encode right)).pull
     (fun f => encode ((formulaCode f).map rawData))
-  simpa [code,banks,start,cfg,raw,block,left,right,rawData,encode,List.flatMap_append,List.flatMap_map,
-    Function.comp_def,List.append_assoc] using (machine.pull formulaCode).comp fixed
+  have rawStart (f : Formula) :
+      raw banks (start f) = left ++ (formulaCode f).map rawData ++ right := by
+    simp [banks, start, cfg, raw, block, left, right, rawData, List.flatMap_cons,
+      List.map_map, Function.comp_def]
+  have encoded (f : Formula) :
+      code banks (start f) = encode left ++ encode ((formulaCode f).map rawData) ++ encode right := by
+    rw [code, rawStart]
+    simp only [encode, List.flatMap_append]
+  obtain ⟨m, C, d, run⟩ := (machine.pull formulaCode).comp fixed
+  exact ⟨m, C, d, fun f => by simpa only [encoded, id_eq] using run f⟩
 
 private theorem reverse_flatMap {A B} (l : List A) (g : A→List B) :
     l.reverse.flatMap (fun a => (g a).reverse)=(l.flatMap g).reverse := by
@@ -365,8 +408,9 @@ private theorem reverse_flatMap {A B} (l : List A) (g : A→List B) :
 
 private theorem halt (x : List (Option Token)) :
     next table (cfg .run [] [] 0 x.reverse)=.inr (encode x).reverse := by
-  simpa [next,table,cfg,reverseGlyph,encode,List.flatMap_map,Function.comp_def] using
-    congrArg (Sum.inr (α:=Config State Bank Cell)) (reverse_flatMap x (glyph (A:=Option Token)))
+  change Sum.inr (α := Config State Bank Cell) ((x.reverse.map Cell.output).flatMap reverseGlyph) = _
+  rw [List.flatMap_map]
+  exact congrArg Sum.inr (reverse_flatMap x (glyph (A := Option Token)))
 
 /-- Decode the public self-delimiting tape into framed native tokens.
 All numerical indices and rationals are read from their bit fields. -/

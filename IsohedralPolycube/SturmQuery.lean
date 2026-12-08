@@ -19,7 +19,7 @@ private theorem sign_cast (x : ℝ) : ((SignType.sign x : ℤ) : ℚ) = sgn x :=
   rcases lt_trichotomy x 0 with neg|rfl|pos
   · simp [sign_neg neg,sgn,neg]
   · simp [sgn]
-  · simp [sign_pos pos,sgn,pos.not_lt,pos.ne']
+  · simp [sign_pos pos, sgn, not_lt_of_gt pos, ne_of_gt pos]
 
 theorem sturmAnswer_correct (p g : Polynomial ℝ) (hp : p≠0) :
     (sturmAnswer p g : ℚ) = tarskiQuery p g := by

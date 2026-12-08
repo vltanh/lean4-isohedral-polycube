@@ -7,12 +7,24 @@ namespace IsohedralPolycube.GroundLayout
 open GroundWords GroundInterpreter StackProgram
 
 inductive Field where | pos | neg | den
-  deriving Fintype, DecidableEq
+  deriving DecidableEq
+instance : Fintype Field := Fintype.ofList [.pos, .neg, .den] (by intro j; cases j <;> simp)
+
 inductive Glyph where | bit (b : Bool) | sep
   deriving Fintype, DecidableEq
 inductive Reg where
   | payload | count | field (j : Field) | bools | word (k : Fin 20) | back | privateBank (r : WordMachine.Reg)
-  deriving Fintype, DecidableEq
+  deriving DecidableEq
+
+instance : Fintype Reg := Fintype.ofList
+  ([.payload, .count, .field .pos, .field .neg, .field .den, .bools, .back] ++
+    (List.finRange 20).map .word ++ WordMachine.registers.map .privateBank) (by
+  intro r
+  cases r with
+  | field j => cases j <;> simp
+  | privateBank r => simp [WordMachine.mem_registers]
+  | _ => simp)
+
 def fieldWord (j : Field) (q : Fraction) : Word :=
   match j with | .pos => q.pos | .neg => q.neg | .den => q.den
 def bitsOf (w : Word) := w.map Glyph.bit
@@ -33,10 +45,10 @@ def scope : Scope WordMachine.Reg Bool Reg Glyph :=
   ⟨Reg.privateBank,(fun | .privateBank r => some r | _ => none),fun _ => rfl,
    fun s r h => by cases s <;> simp_all,Glyph.bit,readBit,fun _ => rfl⟩
 
-theorem field_le (j : Field) (q : Fraction) : (fieldWord j q).length≤q.width := by
+theorem field_le (j : Field) (q : Fraction) : (fieldWord j q).length ≤ q.width := by
   cases j <;> simp [fieldWord,Fraction.width]
 
-theorem length_store (s : State) (r : Reg) : (store s r).length≤mass s := by
+theorem length_store (s : State) (r : Reg) : (store s r).length ≤ mass s := by
   have rows (j : Field) (qs : List Fraction) :
       (pack j qs).length≤(qs.map (fun q => q.width+1)).sum := by
     induction qs with
@@ -48,6 +60,17 @@ theorem length_store (s : State) (r : Reg) : (store s r).length≤mass s := by
   have tally (qs : List Fraction) : qs.length≤(qs.map (fun q => q.width+1)).sum := by
     induction qs with | nil => rfl | cons q qs ih => simp; omega
   have len := tally s.nums
-  cases r <;> simp [store,bitsOf,mass] <;> first | omega | (have := rows _ s.nums; omega)
+  cases r with
+  | field j =>
+    have h := rows j s.nums
+    simp only [store, mass]
+    omega
+  | count =>
+    simp only [store, levels_len, mass]
+    omega
+  | payload =>
+    simp only [store, bitsOf, List.length_map, mass]
+    omega
+  | _ => simp [store, bitsOf, mass]
 
 end IsohedralPolycube.GroundLayout

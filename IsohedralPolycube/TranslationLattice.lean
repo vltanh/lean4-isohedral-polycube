@@ -19,7 +19,8 @@ private def translations (G : Subgroup Rigid) : AddSubgroup V where
   add_mem' := by
     intro u v hu hv
     have h : slide (u+v) = slide u * slide v := by
-      ext x
+      apply IsometryEquiv.ext
+      intro x
       change x+(u+v) = (x+v)+u
       abel
     change slide (u+v) ∈ G
@@ -46,7 +47,9 @@ private theorem discrete_translations (G : Subgroup Rigid)
   have fin : near.Finite := by
     apply (proper 1).of_injOn (f := fun x : L => slide x.val)
     · intro x hx
-      exact ⟨x.property,by simpa only [slide_apply,zero_add] using hx.2⟩
+      have hn := hx.2
+      change ‖x.val‖ ≤ 1 at hn
+      exact ⟨x.property, by simpa only [slide_apply, zero_add] using hn⟩
     · intro x _ y _ eq
       exact Subtype.ext (by simpa only [slide_apply,zero_add] using congrArg (fun g : Rigid => g 0) eq)
   apply discreteTopology_iff_isOpen_singleton_zero.mpr
@@ -58,7 +61,9 @@ private theorem discrete_translations (G : Subgroup Rigid)
     · rintro ⟨hx,hn⟩
       change x = 0
       by_contra h
-      exact hn ⟨h,by simpa [mem_ball,dist_eq_norm] using le_of_lt hx⟩
+      have xsmall : ‖x‖ < 1 := by
+        simpa only [mem_ball, dist_zero_right] using hx
+      exact hn ⟨h, xsmall.le⟩
   rw [eq]
   exact isOpen_ball.sdiff fin.isClosed
 
@@ -82,7 +87,9 @@ private theorem span_of_dense (L : Submodule ℤ V) (R : ℝ)
   have hinner : inner ℝ (t•w) v = 0 := by
     rw [real_inner_smul_left,(S.mem_orthogonal' _).mp hw v (Submodule.subset_span hv),mul_zero]
   have far : ‖t•w‖ ≤ ‖t•w - v‖ :=
-    le_of_sq_le_sq (by rw [norm_sub_sq_eq_norm_sq_add_norm_sq_real hinner]; linarith [sq_nonneg ‖v‖])
+    le_of_sq_le_sq (by
+      rw [pow_two, pow_two, norm_sub_sq_eq_norm_sq_add_norm_sq_real hinner]
+      nlinarith only [sq_nonneg ‖v‖])
       (norm_nonneg _)
   rw [dist_eq_norm] at hR
   linarith [le_abs_self R]
@@ -160,7 +167,8 @@ theorem translation_lattice_of_covering_linear_parts {ι : Type*} [Finite ι] [N
   refine ⟨B,hB,r,fun g => ?_⟩
   obtain ⟨i,v,hv,eq⟩ := coset g
   obtain ⟨z,hz⟩ := (hB v).mp hv
-  exact ⟨i,z,by rw [hz]; exact eq⟩
+  change B (zvec z) = v at hz
+  exact ⟨i, z, by rw [hz]; exact eq⟩
 
 /-- A properly discontinuous, cocompact Euclidean group with at most 48
 linear parts has a rank-three translation lattice with at most 48 cosets.

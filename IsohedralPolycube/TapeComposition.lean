@@ -1,6 +1,6 @@
 module
 
-public import IsohedralPolycube.Recognition
+public import IsohedralPolycube.FormulaCode
 
 @[expose] public section
 
@@ -55,7 +55,8 @@ private theorem span_move (t : Tape) (c : Option Bool) (r : Bool) :
   cases r <;> simp [Tape.span, Tape.move, List.length_tail] <;> omega
 
 private theorem span_input (w : Word) : (Tape.input w).span ≤ w.length+1 := by
-  cases w <;> simp [Tape.input, Tape.span] <;> omega
+  cases w <;> simp [Tape.input, Tape.span]
+  omega
 
 /-- Every nonblank output symbol fits on the part of the tape already allocated. -/
 private theorem length_le_span {t : Tape} {w : Word} (h : t.Agrees (.input w)) :
@@ -96,10 +97,10 @@ def PolynomialWriter {A : Type} (input output : A → Word) : Prop :=
       out.Agrees (.input (output a))
 
 def leftState (a b : Machine) (i : Fin (a.n+1)) : Fin ((a.n+1)+b.n+1) :=
-  finSumFinEquiv (Sum.inl i : Fin (a.n+1) ⊕ Fin (b.n+1))
+  (finSumFinEquiv (m := a.n + 1) (n := b.n + 1)) (Sum.inl i)
 
 def rightState (a b : Machine) (j : Fin (b.n+1)) : Fin ((a.n+1)+b.n+1) :=
-  finSumFinEquiv (Sum.inr j : Fin (a.n+1) ⊕ Fin (b.n+1))
+  (finSumFinEquiv (m := a.n + 1) (n := b.n + 1)) (Sum.inr j)
 
 def copyOp {n m} (f : Fin (n+1) → Fin (m+1)) : Op n → Op m
   | .halt b => .halt b
@@ -132,7 +133,7 @@ private theorem right_run (a b : Machine) (k : ℕ) (s : Fin (b.n+1)) (t : Tape)
   induction k generalizing s t with
   | zero => rfl
   | succ k ih =>
-    rw [Machine.run, right_rule, Machine.run]
+    simp only [Machine.run, right_rule]
     cases b.rule s t.here with
     | halt ans => rfl
     | step s' d r => exact ih s' (t.move d r)
@@ -147,12 +148,12 @@ theorem Machine.Writes.thenRun {a : Machine} (b : Machine) {s t k out}
     cases f with
     | zero => rfl
     | succ f =>
-      rw [Machine.run, left_rule, halts, Machine.run]
+      simp only [Machine.run, left_rule, halts]
       cases b.rule 0 t.here with
       | halt v => rfl
       | step s' d r => exact right_run a b f s' (t.move d r)
   | @step s t s' d r k out moves tail ih =>
-    rw [Nat.succ_add, Machine.run, left_rule, moves]
+    simp only [Nat.succ_add, Machine.run, left_rule, moves]
     exact ih
 
 private theorem run_more {m : Machine} {k K : ℕ} (bound : k ≤ K) {s t b}
@@ -175,7 +176,7 @@ private theorem combined_time (L c k d j n t : ℕ)
     t + d*(n+1)^j ≤ (c+d*(c+2)^j)*(L+1)^(k+(k+1)*j+1) := by
   let x := L+1
   have hx : 0 < x := Nat.succ_pos L
-  have hP : 1 ≤ x^(k+1) := by positivity
+  have hP : 1 ≤ x^(k+1) := Nat.one_le_pow _ _ hx
   have hL : x ≤ x^(k+1) := by
     simpa using (Nat.pow_le_pow_right hx (show 1 ≤ k+1 by omega))
   have hk : x^k ≤ x^(k+1) := Nat.pow_le_pow_right hx (by omega)
@@ -212,7 +213,7 @@ theorem binaryPolytime_precompose {A B : Type} (input : A → Word) (code : B �
     (length_le_span results).trans (steps.span_le.trans
       (Nat.add_le_add_right (span_input _) _))
   have joined := steps.thenRun m fuel
-  have start : leftState w m 0 = 0 := Fin.ext rfl
+  have start : leftState w m 0 = 0 := Fin.ext (by simp [leftState])
   rw [start, m.run_agrees fuel 0 results] at joined
   change m.run fuel 0 (.input (code (f a))) = some b at htest
   exact run_more (combined_time _ _ _ _ _ _ _ ht outBound) (joined.trans htest)
@@ -260,7 +261,7 @@ theorem PolynomialWriter.comp {A : Type} {p q r : A → Word}
   have size : (q x).length ≤ (p x).length+1+k :=
     (length_le_span ha).trans (ht.span_le.trans (Nat.add_le_add_right (span_input _) _))
   have hjoin := join_writes ht hout
-  have start : leftState u v 0 = 0 := Fin.ext rfl
+  have start : leftState u v 0 = 0 := Fin.ext (by simp [leftState])
   rw [start] at hjoin
   exact ⟨k+j,out,(Nat.add_le_add_left hj _).trans (combined_time _ _ _ _ _ _ _ hk size),hjoin,
     fun i => (heq.leftEq i).trans (hres.leftEq i),heq.readEq.trans hres.readEq,

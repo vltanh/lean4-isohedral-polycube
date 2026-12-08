@@ -27,8 +27,8 @@ theorem pass_true (d : ℕ) (f : Formula) (df : f.degree≤d) (v : ℕ → ℝ) 
           | exact or_congr (ha (le_of_max_le_left df) v) (hb (le_of_max_le_right df) v)
   | ex i f ih =>
     by_cases zero : f.depth=0
-    · simpa only [pass,if_pos zero,Formula.TrueAt] using project_correct d i f zero df v
-    · simp only [pass,if_neg zero,Formula.TrueAt]
+    · simpa only [pass, ite_eq_left zero, Formula.TrueAt] using project_correct d i f zero df v
+    · simp only [pass, ite_eq_right zero, Formula.TrueAt]
       exact exists_congr (fun _ => ih df _)
 
 def passFactor (d : ℕ) := 256*(d+1)^2*(cap d)^2
@@ -38,13 +38,16 @@ theorem pass_bounds (d : ℕ) (f : Formula) (df : f.degree≤d) :
     (pass d f).degree≤nextDegree d ∧ (pass d f).depth≤f.depth-1 := by
   let L := (formulaCode f).length
   let B := passFactor d*(L+1)^4
-  have bp : 1≤B := by dsimp [B,passFactor]; have := ge_cap d; positivity
+  have bp : 0 < B := by
+    have capPos : 0 < cap d := lt_of_lt_of_le (by decide : 0 < 32) (ge_cap d)
+    dsimp [B, passFactor]
+    positivity
   have go (t : Formula) (len : (formulaCode t).length≤L) (degree : t.degree≤d) :
       (formulaCode (pass d t)).length≤B*(formulaCode t).length ∧
       (pass d t).degree≤nextDegree d ∧ (pass d t).depth≤t.depth-1 := by
     induction t with
     | bot | eq | le =>
-      exact ⟨Nat.le_mul_of_pos_left _ bp,degree.trans (le_max_left _ _),by decide⟩
+      exact ⟨Nat.le_mul_of_pos_left _ bp, degree.trans (le_max_left _ _), Nat.zero_le _⟩
     | neg a ih =>
       have small : (formulaCode a).length≤L := by simp only [formulaCode,List.length_append] at len; omega
       have h := ih small degree
@@ -65,15 +68,19 @@ theorem pass_bounds (d : ℕ) (f : Formula) (df : f.degree≤d) :
       by_cases z : a.depth=0
       · obtain ⟨code,deg,dep⟩ := project_bounds d i a degree
         have c : (formulaCode (project d i a)).length≤B := code.trans (by dsimp [B,passFactor]; gcongr)
-        simp only [pass,if_pos z]
+        simp only [pass, ite_eq_left z]
         exact ⟨c.trans (Nat.le_mul_of_pos_right _ (formula_bits_pos _)),deg,by rw [dep]; exact Nat.zero_le _⟩
       · obtain ⟨code,deg,dep⟩ := ih small degree
         have tag := Nat.le_mul_of_pos_left (natCode 6).length bp
         have idx := Nat.le_mul_of_pos_left (natCode i).length bp
-        simp only [pass,if_neg z,formulaCode,List.length_append,Nat.mul_add,Formula.depth]
+        simp only [pass, ite_eq_right z, formulaCode, List.length_append, Nat.mul_add, Formula.depth]
         exact ⟨by omega,deg,by omega⟩
   obtain ⟨l,g,h⟩ := go f le_rfl df
-  exact ⟨l.trans (by change passFactor d*(L+1)^4*L≤_; rw [show (5:ℕ)=4+1 by decide,pow_succ]; gcongr <;> omega),g,h⟩
+  refine ⟨l.trans ?_, g, h⟩
+  change passFactor d * (L + 1) ^ 4 * L ≤ passFactor d * (L + 1) ^ 5
+  calc
+    _ ≤ passFactor d * (L + 1) ^ 4 * (L + 1) := Nat.mul_le_mul_left _ (Nat.le_succ _)
+    _ = _ := by rw [Nat.mul_assoc, ← pow_succ]
 
 def eliminateBounded : ℕ → ℕ → Formula → Formula
   | 0,_,f => f
@@ -102,7 +109,7 @@ theorem eliminateBounded_size (h d : ℕ) :
     have b := pass_bounds d f deg
     have r := hC (pass d f) b.2.1
     let L := (formulaCode f).length+1
-    have lp : 1≤L^5 := by dsimp [L]; positivity
+    have lp : 1 ≤ L ^ 5 := Nat.one_le_pow _ _ (Nat.succ_pos _)
     have code : (formulaCode (pass d f)).length+1≤(passFactor d+1)*L^5 := by
       have lim := b.1
       change _≤passFactor d*L^5 at lim

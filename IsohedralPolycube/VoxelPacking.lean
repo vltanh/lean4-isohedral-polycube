@@ -19,7 +19,8 @@ theorem isOpen_openVoxels (s : Finset Z3) : IsOpen (openVoxels s) := by
       exact Set.mem_iUnion.mpr ⟨⟨z,hz⟩, Set.mem_iInter.mpr hx⟩
     · intro hx
       obtain ⟨z, h⟩ := Set.mem_iUnion.mp hx
-      exact ⟨z.val, z.property, Set.mem_iInter.mp h⟩
+      have hk : ∀ k, x ∈ slab z.val k := Set.mem_iInter.mp h
+      exact ⟨z.val, z.property, hk⟩
   rw [hs]
   apply isOpen_iUnion
   intro z

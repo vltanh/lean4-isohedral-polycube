@@ -29,7 +29,9 @@ theorem Frame.shift_injective {q : ℕ} (F : Frame q) : Function.Injective F.shi
   intro z w e
   have ez : zvec z = zvec w := F.basis.injective e
   funext k
-  exact_mod_cast (congrArg (fun v : V => v k) ez : (z k : ℝ) = (w k : ℝ))
+  have hk := congrArg (fun v : V => v k) ez
+  change (z k : ℝ) = (w k : ℝ) at hk
+  exact_mod_cast hk
 
 /-- When the pure translations of a subgroup are precisely the given lattice,
 every group element induces an additive automorphism of its integer coordinates. -/
@@ -41,8 +43,10 @@ theorem Frame.coordinate_action {q : ℕ} (F : Frame q) (G : Subgroup Rigid)
     apply (lattice _).mp
     have eq : slide (k.val.toRealLinearIsometryEquiv (F.shift z)) =
         k.val * slide (F.shift z) * k.val⁻¹ := by
-      ext x
-      change x+_ = k.val (k.val.symm x + F.shift z)
+      apply IsometryEquiv.ext
+      intro x
+      change x + k.val.toRealLinearIsometryEquiv (F.shift z) =
+        k.val (k.val.symm x + F.shift z)
       rw [lin_add, k.val.apply_symm_apply]
     rw [eq]
     exact G.mul_mem (G.mul_mem k.property ((lattice _).mpr ⟨z,rfl⟩)) (G.inv_mem k.property)
@@ -80,7 +84,9 @@ private theorem image_translate {g : Rigid} {v w : V}
     exact ⟨y+v,⟨y,hy,rfl⟩,law y⟩
 
 private theorem left_image {G : Subgroup Rigid} (g h : G) (P : Set V) :
-    (g*h).val '' P = g.val '' (h.val '' P) := (Set.image_image _ _ _).symm
+    (g*h).val '' P = g.val '' (h.val '' P) := by
+  change (fun x => g.val (h.val x)) '' P = _
+  exact (Set.image_image g.val h.val P).symm
 
 /-- Starting with a group of tiling symmetries, a basis for its translations,
 and a cover of the group by at most 48 translation cosets, construct the
@@ -124,10 +130,13 @@ theorem periodic_frame_of_translation_cosets (P : Polycube) (G : Subgroup Rigid)
     refine ⟨i,Eq.trans ((eqClass _ _).mpr ⟨z,?_⟩).symm (Quotient.out_eq c)⟩
     change c.out.val '' _ = _
     rw [e]
-    exact (Set.image_image _ _ _).symm
-  letI : Fintype Q := Fintype.ofSurjective _ onto
-  let q := Fintype.card Q
-  let e : Q ≃ Fin q := Fintype.equivFin _
+    change (fun x => slide (A.shift z) ((r i).val x)) '' shape P.cells = _
+    exact (Set.image_image (slide (A.shift z)) (r i).val (shape P.cells)).symm
+  have labels : ∃ q : ℕ, q ≤ 48 ∧ Nonempty (Q ≃ Fin q) := by
+    letI := Fintype.ofSurjective _ onto
+    exact ⟨Fintype.card Q, by simpa using Fintype.card_le_of_surjective _ onto,
+      ⟨Fintype.equivFin Q⟩⟩
+  obtain ⟨q, small, ⟨e⟩⟩ := labels
   let b := e (cls 1)
   let rep (i : Fin q) : G := if i=b then 1 else (e.symm i).out
   have base : rep b = 1 := if_pos rfl
@@ -136,14 +145,19 @@ theorem periodic_frame_of_translation_cosets (P : Polycube) (G : Subgroup Rigid)
     · subst i; rw [base]; exact (e.symm_apply_apply _).symm
     · exact (congrArg cls (if_neg h : rep i = _)).trans (Quotient.out_eq _)
   let F : Frame q := ⟨B,fun i => (rep i).val,b,by rw [base] <;> rfl⟩
+  have frameTile (i : Fin q) (z : Z3) :
+      F.tile (shape P.cells) (i, z) = translate (A.shift z) (tile (rep i)) := by
+    unfold Frame.tile Frame.shift Frame.rep
+    rfl
   have decoded (g : G) :
       ∃ z, tile g = F.tile (shape P.cells) (e (cls g),z) := by
-    apply (eqClass g (rep (e (cls g)))).mp
-    rw [label,e.symm_apply_apply]
+    have heq := ((label (e (cls g))).trans (e.symm_apply_apply (cls g))).symm
+    obtain ⟨z, hz⟩ := (eqClass g (rep (e (cls g)))).mp heq
+    exact ⟨z, hz.trans (frameTile _ z).symm⟩
   have represented (i : Fin q) (z : Z3) :
       ∃ g : G, tile g = F.tile (shape P.cells) (i,z) := by
     let t : G := ⟨slide (A.shift z),(lattice _).mpr ⟨z,rfl⟩⟩
-    exact ⟨t*rep i,left_image t (rep i) _⟩
+    exact ⟨t * rep i, (left_image t (rep i) _).trans (frameTile i z).symm⟩
   have linear (g : G) := A.coordinate_action G lattice g
   have respects (g k h : G) (hk : cls k = cls h) : cls (g*k) = cls (g*h) := by
     obtain ⟨z,hz⟩ := (eqClass _ _).mp hk
@@ -155,7 +169,7 @@ theorem periodic_frame_of_translation_cosets (P : Polycube) (G : Subgroup Rigid)
     rw [hz,image_translate (fun x => ha x z)]
   have distinct : Function.Injective (F.tile (shape P.cells)) := by
     rintro ⟨i,z⟩ ⟨j,w⟩ eq
-    change translate (A.shift z) (tile (rep i)) = translate (A.shift w) (tile (rep j)) at eq
+    rw [frameTile, frameTile] at eq
     have unshift := congrArg (translate (A.shift (-z))) eq
     simp only [translate_twice,← A.shift_add,add_neg_cancel,A.shift_zero,translate_zero] at unshift
     have qeq := (eqClass (rep i) (rep j)).mpr ⟨w+(-z),unshift⟩
@@ -170,7 +184,9 @@ theorem periodic_frame_of_translation_cosets (P : Polycube) (G : Subgroup Rigid)
       simp
     have hu := congrArg (fun S => k.val.symm '' S) unshift
     change k.val.symm '' tile k = k.val.symm '' translate _ (tile k) at hu
-    rw [image_translate (fun x => ha x (w+ -z)),h0] at hu
+    have hx (x : V) : k.val.symm (x + A.shift (w + -z)) =
+        k.val.symm x + A.shift (a (w + -z)) := ha x (w + -z)
+    rw [image_translate hx, h0] at hu
     have hv := translation_fixing_shape (P := P) hu.symm
     have hz := A.shift_injective (hv.trans A.shift_zero.symm)
     have hu' : w + -z = 0 := a.injective (hz.trans a.map_zero.symm)
@@ -196,7 +212,7 @@ theorem periodic_frame_of_translation_cosets (P : Polycube) (G : Subgroup Rigid)
     intro j
     obtain ⟨z,hz⟩ := decoded (rep i * rep j)
     exact ⟨z,(left_image (rep i) (rep j) _).symm.trans hz⟩
-  refine ⟨q,F,by simpa [q] using Fintype.card_le_of_surjective _ onto,rfl,
+  refine ⟨q, F, small, rfl,
     action_of_images F P (fun i => linear (rep i)) packs images,?_,packs⟩
   intro x
   obtain ⟨g,hg,hx⟩ := cover x

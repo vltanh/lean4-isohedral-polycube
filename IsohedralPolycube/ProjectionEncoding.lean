@@ -23,15 +23,16 @@ private def Matrix.cost : Matrix → ℕ
   | .conj f g | .disj f g => f.cost+g.cost+32
 
 private theorem fixed_bits : bitsOf (.const 0) ≤ 16 ∧ bitsOf (.const 1) ≤ 16 ∧
-    bitsOf (.const (-1)) ≤ 16 ∧ bitsOf (.const 2) ≤ 16 := by decide
+    bitsOf (.const (-1)) ≤ 16 ∧ bitsOf (.const 2) ≤ 16 := by
+  norm_num [bitsOf, termCode, intCode, natCode, bits]
 
 private theorem tag_bits (j : ℕ) (h : j ≤ 6) : 0 < (natCode j).length ∧ (natCode j).length ≤ 16 := by
-  interval_cases j <;> decide
+  interval_cases j <;> norm_num [natCode, bits]
 
 private theorem add_bits (a b : Term) : bitsOf (.add a b) = bitsOf a+bitsOf b+2 := by
-  simp [bitsOf,termCode]; omega
+  simp [bitsOf,termCode]
 private theorem mul_bits (a b : Term) : bitsOf (.mul a b) = bitsOf a+bitsOf b+2 := by
-  simp [bitsOf,termCode]; omega
+  simp [bitsOf,termCode]
 
 private theorem Aff.cost_lo (a : Aff) : 32 ≤ a.cost := by cases a <;> simp [cost]
 private theorem Matrix.cost_lo (f : Matrix) : 32 ≤ f.cost := by cases f <;> simp [cost]
@@ -55,7 +56,7 @@ private theorem Aff.drop_cost (a : Aff) (i : ℕ) : (a.drop i).cost ≤ a.cost +
 private theorem Aff.emit_bits (a : Aff) : bitsOf a.emit ≤ a.cost := by
   induction a with
   | param t => simp [emit,cost]
-  | coord j => exact fixed_bits.1.trans (by decide)
+  | coord j => exact fixed_bits.1.trans (show 16 ≤ 32 by decide)
   | add a b ha hb => simp only [emit,add_bits,cost]; omega
   | scale t a ha => simp only [emit,mul_bits,cost]; omega
 
@@ -125,7 +126,7 @@ private theorem sub_budget (f : Matrix) (i : ℕ) (s : Fraction) (M : ℕ) (hs :
     (f.substitute i s).cost ≤ (2*M+160)*f.cost := by
   obtain ⟨sn,sd⟩ := hs
   induction f with
-  | bot => simp [Matrix.substitute,Matrix.cost]; omega
+  | bot => simp [Matrix.substitute,Matrix.cost]
   | le a =>
     have ha := a.cost_lo
     have hd := a.drop_cost i
@@ -164,7 +165,8 @@ private theorem elim_budget (f : Matrix) (i : ℕ) : (f.elim i).cost ≤ f.cost^
     | cons s l ih =>
       have a := one s (hl s (by simp))
       have b := ih (fun t ht => hl t (by simp [ht]))
-      simp only [List.foldr_cons,Matrix.cost,List.length_cons,Nat.succ_mul]
+      simp only [List.foldr_cons, Matrix.cost]
+      rw [List.length_cons, Nat.succ_mul]
       omega
   have h := fold xs (fun _ h => h)
   have r : (f.roots i).length ≤ N := roots_le_cost f i
@@ -190,7 +192,7 @@ private theorem read_budget (d : ℕ) (t : Term) : (readTerm d t).cost ≤ 64*bi
 private theorem whole_budget (f : Formula) (d h : ℕ) (dep : f.depth ≤ h) :
     (readFormula d f).cost ≤ (512*(formulaCode f).length)^(8^h) := by
   have pow1 (k x : ℕ) (hx : 0<x) : x ≤ x^(8^k) := by
-    have hk : 1 ≤ 8^k := by positivity
+    have hk : 1 ≤ 8^k := Nat.succ_le_of_lt (by positivity)
     simpa using Nat.pow_le_pow_right hx hk
   have merge (a b k : ℕ) : a^(k+1) + b^(k+1) ≤ (a+b)^(k+1) := by
     simpa only [pow_succ,Nat.mul_add] using Nat.add_le_add
@@ -209,12 +211,15 @@ private theorem whole_budget (f : Formula) (d h : ℕ) (dep : f.depth ≤ h) :
       _ ≤ (512*X+512*Y+512*T)^(8^k) := combine _ _ k
       _ = _ := by congr 1; ring
   induction f generalizing h with
-  | bot => exact (by decide : 32 ≤ 512*(formulaCode .bot).length).trans (pow1 _ _ (by decide))
+  | bot =>
+    have hp := (tag_bits 0 (by decide)).1
+    change 32 ≤ (512*(natCode 0).length)^(8^h)
+    exact le_trans (by omega : 32 ≤ 512*(natCode 0).length) (pow1 _ _ (by omega))
   | eq a b | le a b =>
     have A := read_budget d a
     have B := read_budget d b
     have C := fixed_bits.2.2.1
-    apply le_trans _ (pow1 _ _ (by simp [formulaCode,List.length_append,natCode]; positivity))
+    apply le_trans _ (pow1 _ _ (by simp [formulaCode,List.length_append,natCode]))
     simp only [readFormula,weak,Aff.cost,Matrix.cost,bitsOf,formulaCode,List.length_append] at *
     first | have := (tag_bits 1 (by decide)).1; omega | have := (tag_bits 2 (by decide)).1; omega
   | neg f ih =>

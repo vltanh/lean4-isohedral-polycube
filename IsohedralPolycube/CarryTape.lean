@@ -101,10 +101,10 @@ def align : Word → Word → List Column
   | a::as,[] => (a::as).map fun b => (b,false)
   | a::as,b::bs => (a,b)::align as bs
 
-private theorem zeroWords (xs : Word) : value (xs.map fun _ => false) = 0 := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp [value,digit,ih]
+private theorem zeroWords (n : ℕ) : value (List.replicate n false) = 0 := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp [List.replicate_succ, value, digit, ih]
 
 private theorem align_value (a b : Word) :
     value ((align a b).map Prod.fst) = value a ∧
@@ -120,13 +120,13 @@ private theorem align_value (a b : Word) :
 
 theorem bits_value (n : ℕ) : value (bits n) = n := by
   induction n using Nat.strong_induction_on with
-  | ind n ih =>
+  | h n ih =>
     by_cases hz : n=0
     · subst n
-      rw [bits,dif_pos rfl]
+      rw [bits, dite_eq_left rfl]
       rfl
     · have less : n/2 < n := Nat.div_lt_self (Nat.pos_of_ne_zero hz) (by decide)
-      rw [bits,dif_neg hz,value,ih _ less]
+      rw [bits, dite_eq_right hz, value, ih _ less]
       by_cases odd : n%2=1 <;> simp [digit,odd] <;> omega
 
 def operands (p : ℕ × ℕ) : List Column := align (bits p.1) (bits p.2)

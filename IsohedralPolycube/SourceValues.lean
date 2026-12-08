@@ -1,4 +1,5 @@
 module
+public import IsohedralPolycube.FieldValues
 public import IsohedralPolycube.PositionValues
 @[expose] public section
 namespace IsohedralPolycube.SourceValues
@@ -54,7 +55,10 @@ theorem row_values {A} (read : A → Cell) {w : List A} {s : List Z3} (good : w.
     (positions (picked (row ∘ read)) w).map (voxelValue (read ∘ Prod.fst) Prod.snd)=s := by
   have h := congrArg (List.map (voxelValue Prod.fst Prod.snd)) (positions_map read row w)
   rw [good,all_voxels] at h
-  simpa only [List.map_map,← voxel_map (flagMap read) Prod.fst Prod.snd] using h
+  have values : (voxelValue Prod.fst Prod.snd ∘ List.map (flagMap read)) =
+      voxelValue (read ∘ Prod.fst) Prod.snd :=
+    funext fun xs => (voxel_map (flagMap read) Prod.fst Prod.snd xs).symm
+  simpa only [List.map_map, values] using h
 
 theorem voxel_count {A} (read : A → Cell) {w : List A} {s : List Z3} (good : w.map read=cells s)
     (v : ℕ → ℝ) : ((count read).tree w).val v=(s.length : ℝ) := by
@@ -71,7 +75,8 @@ theorem centroid_sum {A} (read : A → Cell) {w : List A} {s : List Z3} (good : 
     induction us with
     | nil => norm_num [Term.val]
     | cons a r ih => simp only [List.foldr_cons,Term.val,List.map_cons,List.sum_cons,ih,t,coordinate_value]
-  change ((positions _ w).foldr _ _).val v=_
+  change Term.val v ((positions (picked (row ∘ read)) w).foldr
+    (fun u e => Term.add (t.tree u) e) (.const 0)) = _
   rw [add,← row_values read good,List.map_map]
   rfl
 

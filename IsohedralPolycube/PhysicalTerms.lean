@@ -1,7 +1,9 @@
 module
 public import IsohedralPolycube.ObservedFields
 public import IsohedralPolycube.CarryTape
+public import IsohedralPolycube.TemplateSyntax
 @[expose] public section
+noncomputable section
 namespace IsohedralPolycube.PhysicalTerms
 open TemplateInput PhysicalSource TemplateProgram TemplateSyntax BlockLoops Search
 
@@ -15,7 +17,7 @@ theorem zip_apply {A B C D} (f : Observe A B) (g : Observe A C) (h : B → C →
       (xs.foldr f.move f.init,xs.foldr g.move g.init) := by
     induction xs with
     | nil => rfl
-    | cons a xs ih => simp only [List.foldr_cons,ih]; rfl
+    | cons a xs ih => exact congrArg ((zip f g h).move a) ih
   exact congrArg (fun v => h (f.read v.1) (g.read v.2)) z
 
 def any {A} (p : A → Bool) : Observe A Bool := ⟨Bool,inferInstance,false,fun a s => p a||s,id⟩
@@ -30,20 +32,20 @@ def precedes {A} (first last : A → Bool) : Observe A Bool :=
 def horner : Word → Term
   | [] => .const 0
   | b::bs => .add (.const (if b then 1 else 0)) (.mul (.const 2) (horner bs))
-private def prefix (b : Bool) :=
+private def hornerPrefix (b : Bool) :=
   [true,false] ++ termCode (.const (if b then 1 else 0)) ++ [true,true] ++ termCode (.const 2)
 private theorem horner_code (w : Word) :
-    termCode (horner w) = w.flatMap prefix ++ termCode (.const 0) := by
+    termCode (horner w) = w.flatMap hornerPrefix ++ termCode (.const 0) := by
   induction w with
   | nil => rfl
-  | cons b w ih => simp [horner,termCode,prefix,List.flatMap_cons,ih,List.append_assoc]
+  | cons b w ih => simp [horner,termCode,hornerPrefix,List.flatMap_cons,ih,List.append_assoc]
 
 def magnitude {A} (pick : Observe (A×Bool) (Option Bool)) : TermP A :=
   ⟨fun w => horner ((rows w).filterMap pick.apply),by
-    let out := pick.map (fun o => o.toList.flatMap prefix)
+    let out := pick.map (fun o => o.toList.flatMap hornerPrefix)
     have emit := (Printable.each (Printable.observe out)).append (Printable.constant (termCode (.const 0)))
     have flat (xs : List (List (A×Bool))) :
-        (xs.filterMap pick.apply).flatMap prefix = xs.flatMap out.apply := by
+        (xs.filterMap pick.apply).flatMap hornerPrefix = xs.flatMap out.apply := by
       induction xs with
       | nil => rfl
       | cons x xs ih => cases eq : pick.apply x <;> simp [out,List.flatMap_cons,eq,ih]

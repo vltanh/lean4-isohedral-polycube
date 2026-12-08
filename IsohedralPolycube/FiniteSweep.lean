@@ -66,7 +66,7 @@ private theorem execution {Q K} (p : Program Q K) (xs : Word) (q : Q) (l o : Wor
   | nil => simpa [eval,ticks] using
       (Run.stop (p := machine p) (q := Mode.read q) (l := l) (o := o) rfl)
   | cons b bs ih =>
-    obtain ⟨s,⟨data,sm⟩,eq⟩ : ∃ s (w : SmallWord K), p q b = (s,w) :=
+    obtain ⟨s,⟨data,sm⟩,eq⟩ : ∃ (s : Q) (w : SmallWord K), p q b = (s,w) :=
       ⟨(p q b).1,(p q b).2,rfl⟩
     have tail := ih s (b::l) (o++data)
     have h := burst p s data sm l bs b o (ticks p s bs) _ (.read q)

@@ -9,7 +9,15 @@ open StackClock StackProgram CarryTape GroundWords
 
 inductive Reg where
   | left | right | result | rev | saved | bits | carry | verdict | enable
-  deriving DecidableEq, Fintype
+  deriving DecidableEq
+
+def registers : List Reg :=
+  [.left, .right, .result, .rev, .saved, .bits, .carry, .verdict, .enable]
+
+theorem mem_registers (r : Reg) : r ∈ registers := by
+  cases r <;> simp [registers]
+
+instance : Fintype Reg := Fintype.ofList registers mem_registers
 
 structure Memory where
   left : Word := []
@@ -29,13 +37,18 @@ def Memory.store (m : Memory) : Stacks Reg Bool
 def state (x y : Word) := Memory.store {left:=x,right:=y}
 def finish (w : Word) := Memory.store {result:=w}
 
-private def keep : Edit Bool := ⟨false,[]⟩
-private def pop : Edit Bool := ⟨true,[]⟩
-private def push (x : Bool) : Edit Bool := ⟨false,[x]⟩
-private def set (x : Bool) : Edit Bool := ⟨true,[x]⟩
+def keep : Edit Bool := ⟨false,[]⟩
+def pop : Edit Bool := ⟨true,[]⟩
+def push (x : Bool) : Edit Bool := ⟨false,[x]⟩
+def set (x : Bool) : Edit Bool := ⟨true,[x]⟩
 
-private def two (s : Stacks Reg Bool) (a b : Reg) (x y : Word) :=
+def two (s : Stacks Reg Bool) (a b : Reg) (x y : Word) :=
   Function.update (Function.update s a x) b y
+
+private theorem edit_run (f : Heads Reg Bool → Edits Reg Bool) {s t : Stacks Reg Bool}
+    (h : ∀ r, (f (heads s) r).apply (s r) = t r) : Exec (.edit f) s 1 t := by
+  have eq : StackProgram.change (f (heads s)) s = t := funext h
+  exact eq ▸ Exec.edit f s
 
 def move (a b : Reg) : Cmd Reg Bool :=
   .loop (fun h => (h a).isSome) (.edit (fun h k =>
@@ -50,10 +63,13 @@ theorem move_run (a b : Reg) (ne : a≠b) (s : Stacks Reg Bool) (x y : Word) :
     let f : Heads Reg Bool → Edits Reg Bool := fun h k =>
       if k=a then pop else if k=b then push ((h a).getD false) else keep
     have step : Exec (.edit f) (two s a b (v::x) y) 1 (two s a b x (v::y)) := by
-      convert Exec.edit f (two s a b (v::x) y) using 1
-      funext r; by_cases ha : r=a <;> by_cases hb : r=b <;>
-        simp_all [f,change,heads,two,pop,push,keep,Edit.apply,Function.update]
-    have out := Exec.loopTrue (g:=fun h => (h a).isSome) (by simp [heads,two,ne]) step (ih (v::y))
+      apply edit_run
+      intro r
+      by_cases ha : r=a <;> by_cases hb : r=b <;>
+        simp_all [f, heads, two, pop, push, keep, Edit.apply, Function.update]
+    have tail := ih (v::y)
+    change Exec (.loop (fun h => (h a).isSome) (.edit f)) _ _ _ at tail
+    have out := Exec.loopTrue (g:=fun h => (h a).isSome) (by simp [heads,two,ne]) step tail
     simpa [move,f,List.reverse_cons,List.append_assoc,Nat.mul_succ,Nat.add_comm] using out
 
 def clear (a : Reg) : Cmd Reg Bool :=
@@ -66,14 +82,16 @@ theorem clear_run (a : Reg) (s : Stacks Reg Bool) (x : Word) :
   | cons b x ih =>
     let f : Heads Reg Bool → Edits Reg Bool := fun _ k => if k=a then pop else keep
     have step : Exec (.edit f) (Function.update s a (b::x)) 1 (Function.update s a x) := by
-      convert Exec.edit f (Function.update s a (b::x)) using 1
-      funext r; by_cases e : r=a <;> simp [f,change,Function.update,e,pop,keep,Edit.apply]
+      apply edit_run
+      intro r
+      by_cases e : r=a <;> simp [f, Function.update, e, pop, keep, Edit.apply]
+    change Exec (.loop (fun h => (h a).isSome) (.edit f)) _ _ _ at ih
     simpa [clear,f,Nat.mul_succ,Nat.add_comm] using
       Exec.loopTrue (g:=fun h => (h a).isSome) (by simp [heads]) step ih
 
-private def digitAt (h : Heads Reg Bool) (r : Reg) := (h r).getD false
+def digitAt (h : Heads Reg Bool) (r : Reg) := (h r).getD false
 
-private def instruction (eq : Bool) (h : Heads Reg Bool) : Edits Reg Bool :=
+def instruction (eq : Bool) (h : Heads Reg Bool) : Edits Reg Bool :=
   let a := digitAt h .left
   let b := digitAt h .enable && digitAt h .right
   let c := digitAt h .carry
@@ -85,7 +103,7 @@ private def instruction (eq : Bool) (h : Heads Reg Bool) : Edits Reg Bool :=
   | .verdict => set (nextBit eq (digitAt h .verdict) a b)
   | _ => keep
 
-private def pending (h : Heads Reg Bool) := (h .left).isSome || (h .right).isSome
+def pending (h : Heads Reg Bool) := (h .left).isSome || (h .right).isSome
 
 def columns (eq : Bool) : Cmd Reg Bool := .loop pending (.edit (instruction eq))
 
@@ -97,6 +115,7 @@ private def masked (on : Bool) (x y : Word) := (align x y).map (fun p => (p.1,on
 private theorem align_uncons {x y : Word} (ne : x≠[] ∨ y≠[]) :
     align x y=(x.head?.getD false,y.head?.getD false)::align x.tail y.tail := by
   cases x <;> cases y <;> simp_all [align]
+  case cons.nil _ xs => cases xs <;> rfl
 
 private theorem saved_step (y w : Word) :
     y.tail.reverse ++ (y.head?.toList ++ w)=y.reverse++w := by
@@ -115,9 +134,11 @@ private theorem columns_run (m : Memory) (eq on c o : Bool) (x y z w : Word) :
     let w' := y.head?.toList ++ w
     have step : Exec (.edit (instruction eq)) (work m x y z w c o on).store 1
         (work m x.tail y.tail z' w' c' o' on).store := by
-      convert Exec.edit (instruction eq) (work m x y z w c o on).store using 1
-      funext r; cases r <;> rfl
+      apply edit_run
+      intro r
+      cases r <;> rfl
     have tail := columns_run m eq on c' o' x.tail y.tail z' w'
+    change Exec (.loop pending (.edit (instruction eq))) _ _ _ at tail
     have go := Exec.loopTrue (g:=pending) (by
       cases x <;> cases y <;> simp_all [pending,heads,work,Memory.store]) step tail
     have span : max x.length y.length = max x.tail.length y.tail.length + 1 := by
@@ -126,25 +147,25 @@ private theorem columns_run (m : Memory) (eq on c o : Bool) (x y z w : Word) :
       simp only [masked,align_uncons ne,List.map_cons]; rfl
     rw [list,span]
     simpa [columns,lastCarry,WordMachine.verdict,lowDigits,List.reverse_cons,List.append_assoc,
-      a,b,c',o',z',w',saved_step,Nat.mul_succ,Nat.add_comm] using go
-  · push_neg at ne
+      a,b,c',o',z',w',saved_step,Nat.mul_add,Nat.add_comm] using go
+  · push Not at ne
     obtain ⟨rfl,rfl⟩ := ne
     exact .loopFalse rfl
 termination_by x.length+y.length
 decreasing_by cases x <;> cases y <;> simp_all <;> omega
 
-private def flags (on : Bool) : Cmd Reg Bool := .edit (fun _ => fun
+def flags (on : Bool) : Cmd Reg Bool := .edit (fun _ => fun
   | .enable => set on | .carry => set false | .verdict => set true | _ => keep)
 
-private def reset : Cmd Reg Bool := .edit (fun _ => fun
+def reset : Cmd Reg Bool := .edit (fun _ => fun
   | .enable | .carry | .verdict => pop | _ => keep)
 
-private def flush (cmp : Bool) : Cmd Reg Bool := .edit (fun h => fun
+def flush (cmp : Bool) : Cmd Reg Bool := .edit (fun h => fun
   | .rev => if cmp then keep else push (digitAt h .carry)
   | .result => if cmp then push (digitAt h .verdict) else keep
   | _ => keep)
 
-private def clean (cmp : Bool) : Cmd Reg Bool :=
+def clean (cmp : Bool) : Cmd Reg Bool :=
   if cmp then clear .rev else move .rev .result
 
 def binary (cmp eq : Bool) : Cmd Reg Bool :=
@@ -175,14 +196,18 @@ theorem binary_run (cmp eq : Bool) (x y : Word) :
   let a := work base x y [] [] false true true
   let b := work base [] [] d y.reverse c o true
   have f : Exec (flags true) (state x y) 1 a.store := by
-    convert Exec.edit _ (state x y) using 1
-    funext r; cases r <;> rfl
+    unfold flags
+    apply edit_run
+    intro r
+    cases r <;> rfl
   have pass : Exec (columns eq) a.store (3*max x.length y.length) b.store := by
     simpa [a,b,masked,align_mask,cs,c,o,d] using columns_run base eq true false true x y [] []
   let t := {b with rev:=if cmp then d else c::d,result:=if cmp then [o] else []}
   have send : Exec (flush cmp) b.store 1 t.store := by
-    convert Exec.edit _ b.store using 1
-    funext r; cases r <;> cases cmp <;> rfl
+    unfold flush
+    apply edit_run
+    intro r
+    cases r <;> cases cmp <;> rfl
   let w := if cmp then [o] else (c::d).reverse
   let u := {t with rev:=[],result:=w}
   have wipe : Exec (clean cmp) t.store (3*t.rev.length) u.store := by
@@ -195,12 +220,14 @@ theorem binary_run (cmp eq : Bool) (x y : Word) :
   have saved : Exec (clear .saved) u.store (3*y.length) v.store := by
     simpa [u,t,b,work,Memory.store] using clear_mem .saved u v (by intro r; cases r <;> rfl)
   have last : Exec reset v.store 1 (finish w) := by
-    convert Exec.edit _ v.store using 1
-    funext r; cases r <;> rfl
+    unfold reset
+    apply edit_run
+    intro r
+    cases r <;> rfl
   have done := f.seq (pass.seq (send.seq (wipe.seq (saved.seq last))))
   have same : w=(if cmp then [orderBit eq (GroundWords.compare x y)] else add x y) := by
     cases cmp <;> simp [w,o,c,d,cs,add_columns,verdict_computes]
-  refine ⟨_,?_,by simpa only [binary,same] using done⟩
+  refine ⟨_, ?_, by rw [← same]; exact done⟩
   have len : t.rev.length ≤ max x.length y.length+1 := by
     cases cmp <;> simp [t,d,cs,low_len,align_len]
   nlinarith [le_max_left x.length y.length,le_max_right x.length y.length,
@@ -209,7 +236,7 @@ theorem binary_run (cmp eq : Bool) (x y : Word) :
 
 private def station (acc y bits : Word) : Memory := {left:=acc,right:=y,bits:=bits}
 
-private def round : Cmd Reg Bool :=
+def round : Cmd Reg Bool :=
   .seq (columns false) (.seq (move .rev .left) (.seq (move .saved .right) reset))
 
 private def low (on : Bool) (x y : Word) := lowDigits false (masked on x y)
@@ -238,8 +265,10 @@ private theorem round_run (on : Bool) (x y bs : Word) :
       intro r; cases r <;> simp [Memory.store,b,c,d,work])
     simpa [c,b,work,Memory.store] using out
   have h₄ : Exec reset d.store 1 (station (low on x y) y bs).store := by
-    convert Exec.edit _ d.store using 1
-    funext r; cases r <;> rfl
+    unfold reset
+    apply edit_run
+    intro r
+    cases r <;> rfl
   convert h₁.seq (h₂.seq (h₃.seq h₄)) using 1 <;> first | rfl | omega
 
 private theorem low_zero (y : Word) : low false [] y=zero y.length := by
@@ -248,7 +277,7 @@ private theorem low_zero (y : Word) : low false [] y=zero y.length := by
   | cons b y ih =>
     cases b <;> exact congrArg (false :: ·) ih
 
-private def takeBit : Cmd Reg Bool := .edit (fun h => fun
+def takeBit : Cmd Reg Bool := .edit (fun h => fun
   | .left => push false
   | .bits => pop
   | .enable => set (digitAt h .bits)
@@ -256,9 +285,9 @@ private def takeBit : Cmd Reg Bool := .edit (fun h => fun
   | .verdict => set true
   | _ => keep)
 
-private def remaining (h : Heads Reg Bool) := (h .bits).isSome
+def remaining (h : Heads Reg Bool) := (h .bits).isSome
 
-private def digitLoop : Cmd Reg Bool := .loop remaining (.seq takeBit round)
+def digitLoop : Cmd Reg Bool := .loop remaining (.seq takeBit round)
 
 private theorem digit_run (y : Word) (N : ℕ) (acc bs : Word)
     (width : y.length≤acc.length) (room : acc.length+bs.length≤N) :
@@ -271,17 +300,21 @@ private theorem digit_run (y : Word) (N : ℕ) (acc bs : Word)
     have len : acc'.length=acc.length+1 := by
       change (low b (false::acc) y).length=_
       rw [low_length,max_eq_left (by simp; omega)] <;> rfl
-    have room' : acc'.length+bs.length≤N := by simp only [len]; simpa [Nat.add_right_comm] using room
+    have room' : acc'.length+bs.length≤N := by
+      simp only [len, List.length_cons] at room ⊢
+      omega
     obtain ⟨n,hn,tail⟩ := ih acc' (by omega) room'
     have setup : Exec takeBit (station acc y (b::bs)).store 1
         (work (station [] [] bs) (false::acc) y [] [] false true b).store := by
-      convert Exec.edit _ (station acc y (b::bs)).store using 1
-      funext r; cases r <;> rfl
+      unfold takeBit
+      apply edit_run
+      intro r
+      cases r <;> rfl
     have row := setup.seq (round_run b (false::acc) y bs)
     have go := Exec.loopTrue (g:=remaining) (by rfl) row tail
     refine ⟨_,?_,go⟩
-    rw [List.length_cons,Nat.succ_mul]
     simp only [List.length_cons] at room ⊢
+    rw [Nat.add_mul, one_mul]
     omega
 
 def product : Cmd Reg Bool :=
@@ -296,7 +329,10 @@ theorem product_run_native (x y : Word) :
   have h₁ : Exec (move .left .bits) (state x y) (3*x.length) a.store := by
     exact move_mem .left .bits (by decide) src a (by intro r; cases r <;> simp [src,a,station,Memory.store])
   have h₂ : Exec (flags false) a.store 1 (work (station [] [] x.reverse) [] y [] [] false true false).store := by
-    convert Exec.edit _ a.store using 1; funext r; cases r <;> rfl
+    unfold flags
+    apply edit_run
+    intro r
+    cases r <;> rfl
   have h₃ : Exec round (work (station [] [] x.reverse) [] y [] [] false true false).store
       (6*y.length+3*y.length+4) (station (zero y.length) y x.reverse).store := by
     simpa only [List.length_nil,Nat.zero_max,low_zero] using round_run false [] y x.reverse

@@ -8,10 +8,6 @@ namespace IsohedralPolycube.BlockLoops
 
 open SymbolSweep MarkedCopies
 
-/-- A separate boundary token permits empty blocks and repeated symbols. -/
-def frame {A : Type} (xs : List A) : List (Option A) := none :: xs.map some
-def frames {A : Type} (xs : List (List A)) := xs.flatMap frame
-
 /-- Mark each position in turn, rebuilding the whole enclosing block. -/
 def rowsFrom {A : Type} (l : List A) : List A → List (List (A × Bool))
   | [] => []
@@ -60,8 +56,11 @@ private theorem body_scan {A} [Fintype A] (xs : List (P A)) (s : Bool)
   | nil => cases s <;> rfl
   | cons p xs ih =>
     rcases p with ⟨a,b⟩
+    change eval scan s (suffixes look false (Mark.data (some a) b :: vals xs) ++ tail) = _
+    simp only [suffixes, List.cons_append, eval, scan, right_flags, ih]
+    rw [show flag ((a,b) :: xs) = (b || flag xs) from rfl]
     cases s <;> cases b <;> cases hf : flag xs <;>
-      simp [vals,suffixes,eval,scan,ih,right_flags,hf,flag,encode,List.flatMap_cons] at *
+      simp [hf, encode, List.flatMap_cons]
 
 private theorem chunk_scan {A} [Fintype A] (z : Bool) (xs : List (P A))
     (s : Bool) (tail : List (S A × Bool)) :
@@ -105,8 +104,11 @@ private theorem ordinary {A} (ps : List (List A)) :
     chunkList (plainBlocks ps) = (frames ps).map (fun x => Mark.data x false) := by
   induction ps with
   | nil => rfl
-  | cons p ps ih => simp [plainBlocks,chunkList,frames,frame,chunk,plain,vals,List.flatMap_cons,
-      List.map_append,List.map_map,Function.comp_def] at *
+  | cons p ps ih =>
+    change chunk false (plain p) ++ chunkList (plainBlocks ps) = _
+    rw [ih]
+    simp [frames, frame, chunk, plain, vals, List.flatMap_cons, List.map_append,
+      List.map_map, Function.comp_def]
 
 private theorem ignored {A} (ps : List (List A)) : selected (plainBlocks ps) = [] := by
   induction ps with
@@ -130,8 +132,10 @@ private theorem rest_cons {A} [Fintype A] (xs : List (S A)) : restOK (.boundary:
 private theorem rest_blocks {A} [Fintype A] (l r : List (Option A)) :
     restOK (blocksFrom l r) := by
   cases r with
-  | nil => exact rest_nil
-  | cons a r => exact rest_cons _
+  | nil => simpa [blocksFrom] using (rest_nil (A := A))
+  | cons a r =>
+    rw [blocksFrom]
+    exact rest_cons _
 
 private theorem select_group {A} [Fintype A] (ps : List (Bool × List (P A))) (rest : List (S A))
     (good : restOK rest) : eval scan false (suffixes look false (.boundary::(chunkList ps++rest))) =
@@ -152,9 +156,13 @@ private theorem inside {A} [Fintype A] (before after : List (List A)) (pre r : L
     let left := frames before ++ none :: pre.map some
     let right := r.map some ++ frames after
     let tail := blocksFrom (left++[some a]) right
+    have chunks : chunkList ps =
+        chunkList (plainBlocks before) ++ (chunk false marked ++ chunkList (plainBlocks after)) := by
+      simp [ps, chunkList, List.flatMap_append, List.flatMap_cons]
     have eq : block left (some a) right = .boundary :: chunkList ps := by
-      simp [ps,left,right,block,chunkList,ordinary,chunk,vals,marked,plain,
-        List.map_append,List.flatMap_append,List.flatMap_cons,List.map_map,Function.comp_def,List.append_assoc]
+      rw [chunks, ordinary, ordinary]
+      simp [left, right, block, chunk, vals, marked, plain, List.map_append, List.map_map,
+        Function.comp_def, List.append_assoc]
     have sel : selected ps = frame marked := by
       simp [ps,selected_one,chosen,marked,flag,plain,List.any_append]
     have h := select_group ps tail (rest_blocks _ _)
@@ -170,19 +178,25 @@ private theorem across {A} [Fintype A] (before rest : List (List A)) :
     eval scan false (suffixes look false (blocksFrom (frames before) (frames rest))) =
     encode (frames (rest.flatMap rows)) := by
   induction rest generalizing before with
-  | nil => rfl
+  | nil => simp [frames, blocksFrom, eval, encode, suffixes]
   | cons w ws ih =>
     let ps := plainBlocks before ++ (true,plain w)::plainBlocks ws
     let tail := blocksFrom (frames before++[none]) (w.map some++frames ws)
+    have chunks : chunkList ps =
+        chunkList (plainBlocks before) ++ (chunk true (plain w) ++ chunkList (plainBlocks ws)) := by
+      simp [ps, chunkList, List.flatMap_append, List.flatMap_cons]
     have eq : block (frames before) none (w.map some++frames ws) = .boundary :: chunkList ps := by
-      simp [ps,block,chunkList,ordinary,chunk,vals,plain,List.map_append,List.flatMap_append,
-        List.flatMap_cons,List.map_map,Function.comp_def,List.append_assoc]
+      rw [chunks, ordinary, ordinary]
+      simp [block, chunk, vals, plain, List.map_append, List.map_map, Function.comp_def]
     have sel : selected ps = [] := by simp [ps,selected_one,chosen,flag_plain]
     have h := select_group ps tail (rest_blocks _ _)
     rw [sel,← show block (frames before) none (w.map some++frames ws) ++ tail =
         .boundary::(chunkList ps++tail) by rw [eq]; rfl] at h
     have q := inside before ws [] w
     have r := ih (before++[w])
+    rw [show frames (w::ws) = none :: (w.map some ++ frames ws) by
+      simp [frames, frame, List.flatMap_cons]]
+    rw [blocksFrom]
     change eval scan false (suffixes look false (block (frames before) none (w.map some++frames ws) ++ tail)) = _
     calc
       _ = eval scan false (suffixes look false tail) := by simpa [encode] using h

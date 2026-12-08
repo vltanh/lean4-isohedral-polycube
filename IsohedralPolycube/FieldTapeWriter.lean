@@ -1,7 +1,6 @@
 module
 
 public import IsohedralPolycube.TwoWayTape
-public import IsohedralPolycube.PrefixWriter
 
 @[expose] public section
 
@@ -37,7 +36,13 @@ def rendered (events : List Event) : Word := events.flatMap Event.render
 private inductive Mode where
   | top | literal | startValue | payload | digit | backValue | backTag
   | skipStart | skipTag | skipValue | skipEnd
-  deriving Fintype
+  deriving DecidableEq
+
+private instance : Fintype Mode :=
+  ⟨{.top, .literal, .startValue, .payload, .digit, .backValue, .backTag,
+    .skipStart, .skipTag, .skipValue, .skipEnd}, by
+    intro state
+    cases state <;> simp⟩
 
 private def program : Program Mode
   | .top,none => .stop
@@ -195,7 +200,7 @@ private theorem pairLength (xs : Word) : (pairs xs).length = 2*xs.length := by
 
 private theorem tickBound (e : Event) : ticks e ≤ 3*e.source.length := by
   cases e with
-  | bit b => decide
+  | bit b => cases b <;> decide
   | number ds => simp [ticks,Event.source,pairLength]; omega
 
 private def cost (events : List Event) := (events.map ticks).sum
@@ -286,16 +291,16 @@ def formulaEvents : Formula → List Event
 @[simp] private theorem rendered_nil : rendered [] = [] := rfl
 
 private theorem term_correct (t : Term) : rendered (termEvents t) = termCode t := by
-  induction t <;> simp [termEvents,termCode,Event.render,natCode,intCode,List.append_assoc,*]
+  induction t <;> simp [termEvents,termCode,Event.render,natCode,intCode,List.append_assoc, *]
 
 private theorem syntax_correct (f : Formula) : rendered (formulaEvents f) = formulaCode f := by
-  induction f <;> simp [formulaEvents,formulaCode,Event.render,natCode,term_correct,List.append_assoc,*]
+  induction f <;> simp [formulaEvents,formulaCode,Event.render,natCode,term_correct,List.append_assoc, *]
 
 def treeTape (f : Formula) : Word := source (formulaEvents f)
 
 private theorem source_length_each (e : Event) : e.source.length ≤ 4*e.render.length := by
   cases e with
-  | bit b => decide
+  | bit b => cases b <;> decide
   | number ds => simp [Event.source,Event.render,pairLength]; omega
 
 private theorem sourceConsBound (events : List Event) :

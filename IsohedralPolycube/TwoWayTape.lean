@@ -93,7 +93,9 @@ private def focus (l r o : Word) := lookR (syms l ++ none :: syms o) (syms r ++ 
 @[simp] theorem syms_rev (w : Word) : (syms w).reverse = syms w.reverse := by
   induction w with
   | nil => rfl
-  | cons b w ih => simp [List.reverse_cons,ih,syms]
+  | cons b w ih =>
+    simp only [syms_cons, List.reverse_cons, syms_append, ih]
+    rfl
 
 theorem walkR {Q} (p : Rule Q) (s : Q) (pass : ∀ b, p s (some b) = some (s,some b,true))
     (w : Word) (L R : Cells) :
@@ -141,20 +143,24 @@ private theorem shuttle {Q} (p : Program Q) (q j : Q) (l o : Word) (R : Cells)
   let W := State.toMarker j d x
   have m₁ : Steps n (.work q) (lookR (syms l ++ none::syms o) (x::R)) 1 S
       (lookL (syms l ++ none::syms o) (none::R)) :=
-    Steps.one (by simp [n,native,lookR,h,S])
+    Steps.one (p := n) (s := .work q) (t := lookR (syms l ++ none::syms o) (x::R))
+      (s' := S) (c := none) (r := false) (by simp [n, native, lookR, h, S])
   let A := syms l.reverse ++ none::R
   have m₂ : Steps n S (lookL (syms l ++ none::syms o) (none::R)) l.length S
       (lookL (none::syms o) A) := walkL n S (fun _ => rfl) l _ _
   have m₃ : Steps n S (lookL (none::syms o) A) 1 T (lookL (syms o) (none::A)) :=
-    Steps.one rfl
+    Steps.one (p := n) (s := S) (t := lookL (none::syms o) A) (s' := T)
+      (c := none) (r := false) rfl
   let B := syms o.reverse ++ none::A
   have m₄ : Steps n T (lookL (syms o) (none::A)) o.length T (lookL [] B) := by
     simpa [B] using walkL n T (fun _ => rfl) o [] (none::A)
-  have m₅ : Steps n T (lookL [] B) 1 U (lookR [some b] B) := Steps.one rfl
+  have m₅ : Steps n T (lookL [] B) 1 U (lookR [some b] B) :=
+    Steps.one (p := n) (s := T) (t := lookL [] B) (s' := U) (c := some b) (r := true) rfl
   have m₆ : Steps n U (lookR [some b] B) o.length U (lookR (syms (o++[b])) (none::A)) := by
     simpa [B,syms] using walkR n U (fun _ => rfl) o.reverse [some b] (none::A)
   have m₇ : Steps n U (lookR (syms (o++[b])) (none::A)) 1 W (lookR (none::syms (o++[b])) A) :=
-    Steps.one rfl
+    Steps.one (p := n) (s := U) (t := lookR (syms (o++[b])) (none::A)) (s' := W)
+      (c := none) (r := true) rfl
   have m₈ : Steps n W (lookR (none::syms (o++[b])) A) l.length W
       (lookR (syms l ++ none::syms (o++[b])) (none::R)) := by
     simpa [A] using walkR n W (fun _ => rfl) l.reverse (none::syms (o++[b])) (none::R)
@@ -180,13 +186,14 @@ private theorem restore {Q} (p : Program Q) (q j : Q) (d : Bool) (l r o : Word) 
     have first := shuttle p q j l o R r.head? b d h
     have last : Steps (native p) (.toMarker j d r.head?) (lookR L (none::R)) 1 (.work j)
         ((lookR L (none::R)).move r.head? d) := Steps.one rfl
-    refine ⟨_,by omega,?_⟩
+    refine ⟨5 + 2 * (l.length + o.length), Nat.le_refl _, ?_⟩
     have same : ((lookR L (none::R)).move r.head? d) =
         ((lookR L (r.head?::R)).move r.head? d) := by cases d <;> rfl
     have all := first.append last
     rw [same] at all
     change Steps _ _ (lookR _ _) _ _ ((lookR _ _).move _ _)
     rw [whole]
+    rw [show 5 + 2 * (l.length + o.length) = 4 + 2 * (l.length + o.length) + 1 by omega]
     exact all
 
 private theorem focus_right (l r o : Word) (b : Bool) :
@@ -201,8 +208,14 @@ private theorem blank_tail (w : Word) (n i : ℕ) :
   | nil =>
     induction n generalizing i with
     | zero => rfl
-    | succ n ih => cases i <;> simp [List.replicate_succ,syms] at * <;> apply ih
-  | cons a w ih => cases i <;> simp [syms] at * <;> apply ih
+    | succ n ih =>
+      cases i with
+      | zero => rfl
+      | succ i => exact ih i
+  | cons a w ih =>
+    cases i with
+    | zero => rfl
+    | succ i => exact ih i
 
 theorem padded_input (w : Word) (n : ℕ) :
     (lookR [none] (syms w ++ List.replicate (n+1) none)).Agrees (.input w) := by
@@ -226,18 +239,22 @@ private theorem finish_run {Q} (p : Program Q) (q : Q) (l o : Word) (h : p q non
       t.Agrees (.input o.reverse) := by
   let n := native p
   have a : Steps n (.work q) (focus l [] o) 1 .clean (lookL (syms l ++ none::syms o) [none]) :=
-    Steps.one (by simp [n,native,h,focus,lookR,syms])
+    Steps.one (p := n) (s := .work q) (t := focus l [] o) (s' := .clean)
+      (c := none) (r := false) (by simp [n, native, h, focus, lookR, syms])
   let P := List.replicate l.length (none : Option Bool) ++ [none]
   have b : Steps n .clean (lookL (syms l ++ none::syms o) [none]) l.length .clean
       (lookL (none::syms o) P) := eraseL p l _ _
   have c : Steps n .clean (lookL (none::syms o) P) 1 .rewind (lookL (syms o) (none::P)) :=
-    Steps.one rfl
+    Steps.one (p := n) (s := .clean) (t := lookL (none::syms o) P) (s' := .rewind)
+      (c := none) (r := false) rfl
   have d : Steps n .rewind (lookL (syms o) (none::P)) o.length .rewind
       (lookL [] (syms o.reverse ++ none::P)) := by
     simpa using walkL n .rewind (fun _ => rfl) o [] (none::P)
   have f : Steps n .rewind (lookL [] (syms o.reverse ++ none::P)) 1 .finish
-      (lookR [none] (syms o.reverse ++ none::P)) := Steps.one rfl
-  refine ⟨_,?_,?_⟩
+      (lookR [none] (syms o.reverse ++ none::P)) :=
+    Steps.one (p := n) (s := .rewind) (t := lookL [] (syms o.reverse ++ none::P))
+      (s' := .finish) (c := none) (r := true) rfl
+  refine ⟨lookR [none] (syms o.reverse ++ none::P), ?_, ?_⟩
   · convert (((a.append b).append c).append d).append f using 1 <;> omega
   · have pad : none :: P = List.replicate (l.length+2) none := by
       dsimp [P]
@@ -259,7 +276,7 @@ private theorem simulate {Q} {p : Program Q} {q l r o k w} (run : Run p q l r o 
     simp only [List.length_nil,Nat.add_zero] at room
     omega
   | @right q q' l r o b e k w h tail ih =>
-    have one : e.toList.length ≤ 1 := by cases e <;> decide
+    have one : e.toList.length ≤ 1 := by cases e <;> simp
     have room' : (b::l).length+r.length+(o++e.toList).length+k ≤ B := by
       simp only [List.length_cons,List.length_append] at room ⊢
       omega
@@ -271,7 +288,7 @@ private theorem simulate {Q} {p : Program Q} {q l r o k w} (run : Run p q l r o 
     rw [Nat.mul_succ]
     omega
   | @left q q' l r o b e k w h tail ih =>
-    have one : e.toList.length ≤ 1 := by cases e <;> decide
+    have one : e.toList.length ≤ 1 := by cases e <;> simp
     have room' : l.length+(b::r).length+(o++e.toList).length+k ≤ B := by
       simp only [List.length_cons,List.length_append] at room ⊢
       omega
@@ -311,7 +328,7 @@ theorem lower {Q} [Fintype Q] (p : Rule Q) (initial : Q)
 private theorem polynomial_clock (L k C d : ℕ) (hk : k ≤ C*(L+1)^d) :
     (2*(L+k)+6)*(k+1) ≤ (2*C+8)*(C+1)*(L+1)^(2*(d+1)) := by
   let X := (L+1)^(d+1)
-  have x1 : 1 ≤ X := by dsimp [X]; positivity
+  have x1 : 1 ≤ X := Nat.one_le_pow _ _ (Nat.succ_pos _)
   have xd : (L+1)^d ≤ X := Nat.pow_le_pow_right (Nat.succ_pos _) (by omega)
   have xl : L+1 ≤ X := by simpa [X] using Nat.pow_le_pow_right (Nat.succ_pos L) (show 1≤d+1 by omega)
   have kx := hk.trans (Nat.mul_le_mul_left C xd)

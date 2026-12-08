@@ -19,12 +19,14 @@ def push (r : R) (w : List A) : Cmd R A := .edit fun _ k =>
   if r=k then ⟨false,w⟩ else ⟨false,[]⟩
 
 theorem pop_run (r : R) (s : Stacks R A) : Exec (pop r) s 1 (set s r (s r).tail) := by
-  convert Exec.edit _ s using 1
+  unfold pop
+  refine Exec.edit_of ?_
   funext k
   by_cases h : r=k <;> simp_all [pop,change,set,Edit.apply,Ne.symm]
 
 theorem push_run (r : R) (w : List A) (s : Stacks R A) : Exec (push r w) s 1 (set s r (w++s r)) := by
-  convert Exec.edit _ s using 1
+  unfold push
+  refine Exec.edit_of ?_
   funext k
   by_cases h : r=k <;> simp_all [push,change,set,Edit.apply,Ne.symm]
 
@@ -34,7 +36,8 @@ def shiftOne (r k : R) (f : A → A) : Cmd R A := .edit fun h i =>
 theorem shift_run {r k : R} (neq : r≠k) (f : A → A) (s : Stacks R A)
     {a : A} {xs : List A} (h : s r=a::xs) :
     Exec (shiftOne r k f) s 1 (set2 s r k xs (f a::s k)) := by
-  convert Exec.edit _ s using 1
+  unfold shiftOne
+  refine Exec.edit_of ?_
   funext i
   by_cases ri : i=r <;> by_cases ki : i=k <;> simp_all [shiftOne,change,set2,set,heads,Edit.apply]
 
@@ -53,8 +56,9 @@ theorem transfer_run {r k : R} (neq : r≠k) (p : A → Bool) (f : A → A)
       (set2 s r k rest ((xs.map f).reverse++s k)) := by
   induction xs generalizing s with
   | nil =>
-    have z : set2 s r k rest (s k)=s := by simpa [set2,← hr]
-    simpa [z] using (Exec.loopFalse (p:=shiftOne r k f) (s:=s) (g:=fun h => (h r).any p)
+    rw [List.nil_append] at hr
+    have z : set2 s r k rest (s k)=s := by rw [set2, ← hr, set_self, set_self]
+    simpa [transfer, z] using (Exec.loopFalse (p:=shiftOne r k f) (s:=s) (g:=fun h => (h r).any p)
       (by simpa [heads,hr] using stop))
   | cons a xs ih =>
     let next := set2 s r k (xs++rest) (f a::s k)
@@ -94,7 +98,8 @@ private theorem refill {r k back : R} (rk : r≠k) (rb : r≠back) (kb : k≠bac
   | cons a xs ih =>
     let t := set (set2 s r k (a::s r) (f a::s k)) back xs
     have step : Exec (restore r k back f) s 1 t := by
-      convert Exec.edit _ s using 1
+      unfold restore
+      refine Exec.edit_of ?_
       funext i
       by_cases i1 : i=r <;> by_cases i2 : i=k <;> by_cases i3 : i=back <;>
         simp_all [restore,t,change,set2,set,heads,Edit.apply]
@@ -113,8 +118,9 @@ theorem copy_run {r k back : R} (rk : r≠k) (rb : r≠back) (kb : k≠back)
   have first : Exec (transfer r back (fun _=>true) id) s (3*(s r).length) t := by
     simpa [t,empty] using entire rb id s
   have pair := Exec.seq first (refill rk rb kb f (s r).reverse t (by simp [t,set2,set]))
+  unfold copy
   convert pair using 1
-  · simp; omega
+  · rw [List.length_reverse]; omega
   · funext i
     by_cases i1 : i=r <;> by_cases i2 : i=k <;> by_cases i3 : i=back <;>
       simp_all [t,set2,set,List.map_reverse,List.append_assoc]

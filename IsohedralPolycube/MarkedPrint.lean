@@ -1,6 +1,7 @@
 module
 
 public import IsohedralPolycube.NativeSyntax
+public import IsohedralPolycube.TemplateAlgebra
 
 @[expose] public section
 noncomputable section
@@ -26,8 +27,9 @@ def atMark [Fintype A] : Observe (A×Bool) (Option A) :=
   | nil => rfl
   | cons a pre ih => exact ih
 
-private def probe [Fintype Q] [Fintype A] (p : SymbolSweep.Program Q A) (q : Q) : Observe (A×Bool) Word :=
-  ⟨Q → Option (Q×A),inferInstance,fun _ => none,fun (a,m) k s =>
+private def probe [Fintype Q] [Fintype A] (p : SymbolSweep.Program Q A) (q : Q) : Observe (A×Bool) Word := by
+  classical
+  exact ⟨Q → Option (Q×A),inferInstance,fun _ => none,fun (a,m) k s =>
     if m then some (s,a) else k ((p s a).1),
     fun k => (k q).elim [] fun (s,a) => (p s a).2⟩
 
@@ -42,10 +44,12 @@ private theorem probe_rows [Fintype Q] [Fintype A] (p : SymbolSweep.Program Q A)
     (pre xs : List A) : (rowsFrom pre xs).flatMap (probe p q).apply =
       eval p (pre.foldl (fun s x => (p s x).1) q) xs := by
   induction xs generalizing pre with
-  | nil => rfl
+  | nil => simp only [rowsFrom, List.flatMap_nil, eval]
   | cons a xs ih =>
+    rw [rowsFrom, List.flatMap_cons]
     change (probe p q).apply (marked pre a xs) ++ _ = _
-    rw [probe_mark,ih,List.foldl_append] <;> rfl
+    rw [probe_mark, ih, List.foldl_append]
+    rfl
 
 theorem printSweep [Fintype Q] [Fintype A] (p : SymbolSweep.Program Q A) (q : Q) :
     Printable (eval p q) := by
@@ -101,7 +105,9 @@ def Piece.scan [Fintype Q] [Fintype A] (p : Q → A → Q×List Token) (q : Q) :
       induction xs generalizing s with
       | nil => rfl
       | cons x xs ih => simp [mapState,eval,f,ih,List.flatMap_append]
-    simpa only [eq] using printSweep f q⟩
+    rw [show (fun xs => (mapState p q xs).flatMap e) = eval f q from
+      funext (fun xs => (eq q xs).symm)]
+    exact printSweep f q⟩
 
 /-- Carry a semantic label alongside every cell. Ordinary nested mark
 loops enumerate those labels in exactly their input order. -/
@@ -112,8 +118,9 @@ theorem transfer {A B C E : Type} (p : List (A×Bool) → List C) (g : E → Lis
   have go (l r : List B) (h : xs=l++r) :
       (rowsFrom (l.map view) (r.map view)).flatMap p=r.flatMap (fun x => g (label x)) := by
     induction r generalizing l with
-    | nil => rfl
+    | nil => simp only [List.map_nil, rowsFrom, List.flatMap_nil]
     | cons x r ih =>
+      simp only [List.map_cons, rowsFrom, List.flatMap_cons]
       change p (marked (l.map view) (view x) (r.map view)) ++ _= _ ++ _
       rw [ok l x r h]
       congr 1

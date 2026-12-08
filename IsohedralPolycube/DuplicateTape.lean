@@ -11,17 +11,17 @@ open TwoWay
 private def pairs (w : Word) : Word := w.flatMap fun b => [false,b]
 private def framed (w : Word) := if w.isEmpty then [] else true::true::pairs w
 
-private def prefix : FiniteSweep.Program Bool 4 := fun first b =>
-  (false,if first then ⟨[true,true,false,b],by decide⟩ else ⟨[false,b],by decide⟩)
+private def framePair : FiniteSweep.Program Bool 4 := fun first b =>
+  (false, if first then ⟨[true,true,false,b], Nat.le_refl 4⟩ else ⟨[false,b], by simp⟩)
 
-private theorem prefix_good (w : Word) : FiniteSweep.eval prefix true w = framed w := by
-  have usual (xs : Word) : FiniteSweep.eval prefix false xs = pairs xs := by
+private theorem prefix_good (w : Word) : FiniteSweep.eval framePair true w = framed w := by
+  have usual (xs : Word) : FiniteSweep.eval framePair false xs = pairs xs := by
     induction xs with
     | nil => rfl
-    | cons b xs ih => simp [FiniteSweep.eval,prefix,pairs,ih]
+    | cons b xs ih => simp [FiniteSweep.eval,framePair,pairs,ih]
   cases w with
   | nil => rfl
-  | cons b bs => simp [FiniteSweep.eval,prefix,framed,pairs,usual]
+  | cons b bs => simp [FiniteSweep.eval,framePair,framed,pairs,usual]
 
 private inductive Mode where
   | init | header | tag (last : Bool) | data (last : Bool)
@@ -57,7 +57,10 @@ private def backPairs (w : Word) : Word := w.flatMap fun b => [b,false]
 private theorem back_eq (w : Word) : (pairs w).reverse = backPairs w.reverse := by
   induction w with
   | nil => rfl
-  | cons b bs ih => simp [pairs,backPairs,List.reverse_cons,List.flatMap_append,ih,List.append_assoc]
+  | cons b bs ih =>
+    change ([false, b] ++ pairs bs).reverse = backPairs (b :: bs).reverse
+    rw [List.reverse_append, ih, List.reverse_cons]
+    simp [backPairs, List.flatMap_append]
 
 private def westLeft (l : Word) := l.tail
 private def westRight (l r : Word) := l.take 1 ++ r
@@ -110,7 +113,8 @@ private theorem logical (w : Word) : ∃ n ≤ 6*w.length+6, Run p .init [] (fra
       | cons b l => exact ⟨b,l++[true,true],by simp [u,h]⟩
     change Run p .westValue (westLeft u) (westRight u []) w _ ans at rewind
     rw [hu] at rewind
-    have turn : Run p (.tag false) u [] w _ ans := by
+    have turn : Run p (.tag false) u [] w
+        (2 * w.reverse.length + (2 * w.length + 1 + 1 + 1) + 1) ans := by
       rw [hu]
       exact Run.left (b := b) (e := none) rfl (by simpa [westLeft,westRight] using rewind)
     have first := fwd false w [true,true] [] _ ans (by simpa [u] using turn)
@@ -123,7 +127,7 @@ private theorem logical (w : Word) : ∃ n ≤ 6*w.length+6, Run p .init [] (fra
 
 theorem duplicate_writer : PolynomialWriter (id : Word → Word) (fun w => w++w) := by
   have a : PolynomialWriter (id : Word → Word) framed := by
-    obtain ⟨m,C,d,h⟩ := FiniteSweep.writer prefix true
+    obtain ⟨m,C,d,h⟩ := FiniteSweep.writer framePair true
     exact ⟨m,C,d,fun w => by simpa only [prefix_good] using h w⟩
   have b : PolynomialWriter framed (fun w => (w++w).reverse) := by
     apply polynomialWriter_of_run p .init _ _ 6 1
@@ -134,8 +138,16 @@ theorem duplicate_writer : PolynomialWriter (id : Word → Word) (fun w => w++w)
       have len (xs : Word) : (pairs xs).length=2*xs.length := by
         induction xs with
         | nil => rfl
-        | cons a xs ih => change _+1+1=2*(xs.length+1); omega
-      cases w <;> simp [framed,len] <;> omega
+        | cons a xs ih =>
+          change (pairs xs).length + 1 + 1 = 2 * (xs.length + 1)
+          rw [ih]
+          omega
+      cases w with
+      | nil => simp [framed]
+      | cons a ws =>
+        change (a :: ws).length ≤ (true :: true :: pairs (a :: ws)).length
+        simp only [List.length_cons, len]
+        omega
     simp <;> omega
   apply (a.comp b).comp
   obtain ⟨m,C,d,h⟩ := SweepMachine.reverse_writer

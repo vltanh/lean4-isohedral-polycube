@@ -56,11 +56,11 @@ private def reduce (n : ℕ) (xs : List Word) (h : ∀ x ∈ xs, x.length=(n+1)+
 
 private def one (xs : List Word) : Word := xs.flatMap fun x => x.take 1
 
-def next : Bank → Sum Bank Word
+@[no_expose] def next : Bank → Sum Bank Word
   | ⟨0,xs,_⟩ => .inr (one xs)
   | ⟨n+1,xs,h⟩ => .inl (reduce n xs h)
 
-def total : Bank → Word
+@[no_expose] def total : Bank → Word
   | ⟨0,xs,_⟩ => one xs
   | ⟨n+1,xs,h⟩ => total (reduce n xs h)
 termination_by b => b.extra
@@ -176,9 +176,10 @@ private theorem path (b : Bank) (room : ℕ) (size : (encode b).length ≤ room)
     BoundedLoop.Path encode next room b (b.extra+1) (total b) := by
   rcases b with ⟨n,xs,wid⟩
   induction n generalizing xs with
-  | zero => exact .done size rfl
+  | zero => exact .done size (by simp [next, total])
   | succ n ih =>
-    apply BoundedLoop.Path.more size rfl
+    rw [total]
+    apply BoundedLoop.Path.more (next := next) size (show next _ = .inl (reduce n xs wid) from rfl)
     exact ih (merge false xs).1 (merge_width n xs wid false) ((reduced_size n xs wid).trans size)
 
 /-- A complete finite binary machine repeatedly merges the first two
@@ -230,12 +231,13 @@ theorem total_correct (b : Bank) :
   induction n generalizing xs with
   | zero => rw [total,one_value xs wid]
   | succ n ih =>
+    rw [total]
     change value (total (reduce n xs wid)) % 2^xs.length = _
-    have rec := ih (merge false xs).1 (merge_width n xs wid false)
+    have hreduce := ih (merge false xs).1 (merge_width n xs wid false)
     change value (total (reduce n xs wid)) % 2^(merge false xs).1.length =
-      weight (merge false xs).1 % 2^(merge false xs).1.length at rec
-    rw [plane_count] at rec
-    rw [rec]
+      weight (merge false xs).1 % 2^(merge false xs).1.length at hreduce
+    rw [plane_count] at hreduce
+    rw [hreduce]
     have h := merge_weight n xs wid false
     change _ + _ = weight xs + 0 at h
     rw [Nat.add_zero] at h
@@ -246,6 +248,7 @@ theorem total_length (b : Bank) : (total b).length = b.planes.length := by
   rcases b with ⟨n,xs,wid⟩
   induction n generalizing xs with
   | zero =>
+    rw [total]
     change (one xs).length = xs.length
     induction xs with
     | nil => rfl
@@ -254,13 +257,14 @@ theorem total_length (b : Bank) : (total b).length = b.planes.length := by
       have h := ih (fun y hy => wid y (by simp [hy]))
       simpa [one,List.flatMap_cons] using congrArg Nat.succ h
   | succ n ih =>
+    rw [total]
     change (total (reduce n xs wid)).length = _
     exact (ih (merge false xs).1 (merge_width n xs wid false)).trans (plane_count xs false)
 
 private theorem value_lt (w : Word) : value w < 2^w.length := by
   induction w with
   | nil => decide
-  | cons b w ih => cases b <;> simp only [value,List.length_cons,pow_succ,digit] <;> omega
+  | cons b w ih => cases b <;> simp [value, pow_succ, digit] <;> omega
 
 /-- Form bit columns from ordinary little-endian operands, zero-padding
 every short operand. Only the first width bits are used. -/
@@ -287,9 +291,7 @@ private theorem heads_tails (ws : List Word) :
   induction ws with
   | nil => rfl
   | cons w ws ih =>
-    cases w <;> simp only [List.map_cons,List.sum_cons,List.head?_nil,List.tail_nil,
-      List.head?_cons,List.tail_cons,Option.getD_some,Option.getD_none,value] at ⊢ <;>
-      unfold digit at * <;> omega
+    cases w <;> simp [value, digit] at * <;> omega
 
 private theorem planes_weight (n : ℕ) (ws : List Word) (width : ∀ w ∈ ws, w.length ≤ n) :
     weight (planes n ws) = (ws.map value).sum := by
@@ -330,7 +332,9 @@ theorem total_of_naturals (width z : ℕ) (zs : List ℕ)
   have weightEq : weight (planes width ws) = z+zs.sum := by
     rw [planes_weight _ _ fit]
     simp [ws,List.map_map,Function.comp_def,bits_value]
-  simpa only [operands,(planes_size width ws).1,weightEq] using h
+  change value (total (operands width z zs)) % 2^(planes width ws).length =
+    weight (planes width ws) % 2^(planes width ws).length at h
+  rwa [(planes_size width ws).1, weightEq] at h
 
 theorem exact_of_naturals (width z : ℕ) (zs : List ℕ)
     (fits : ∀ a ∈ z::zs, (bits a).length ≤ width) :

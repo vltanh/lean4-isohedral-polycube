@@ -239,7 +239,7 @@ theorem IsSignedRemainderSeq.sturmSeq (p q : R[X]) : IsSignedRemainderSeq (sturm
     · rw [sturmSeq_cons hr]
       refine IsSignedRemainderSeq.cons hp ?_ ?_
       · refine IsRemainder.of_identity 1 1 (p / q) zero_lt_one zero_lt_one ?_
-        rw [map_one, one_mul, one_mul, neg_mod, sub_neg_eq_add]
+        rw [map_one, one_mul, one_mul, sturm_neg_mod, sub_neg_eq_add]
         exact (EuclideanDomain.mod_add_div p q).symm.trans (by ring)
       · rwa [sturmSeq_cons hq, sturmSeq_cons hr] at ih
 

@@ -27,7 +27,9 @@ private theorem plain_map (f : Formula) (hf : f.depth=0) : (form f).map normaliz
     | cons x xs ih =>
       have hx := h x (.head _)
       have tail := ih (fun y hy => h y (.tail _ hy))
-      cases x <;> simp_all [ordinary,normalize]
+      have norm : normalize x = x := by
+        cases x <;> first | rfl | cases hx
+      rw [List.map_cons, norm, tail]
   exact fixed _ (plain_form f hf)
 
 private def ChunkResult (d : ℕ) : Chunk → Word
@@ -35,14 +37,26 @@ private def ChunkResult (d : ℕ) : Chunk → Word
   | .binder i f => encode (form (project d i f))
 
 private theorem read_chunks (d : ℕ) (f : Formula) :
-    (chunks f).flatMap (ChunkResult d)=encode (form (pass d f)) := by
+    (chunks f).flatMap (ChunkResult d)=encode (form (Projection.RootTemplates.pass d f)) := by
   induction f with
-  | bot | eq | le => simp [chunks,pass,form,ChunkResult,encode,List.flatMap_map,Function.comp_def]
-  | neg a ih => simpa [chunks,pass,form,encode,List.flatMap_cons,ChunkResult] using congrArg (glyph Token.neg ++ ·) ih
+  | bot => rfl
+  | eq a b | le a b =>
+    simp only [chunks, Projection.RootTemplates.pass, encode, List.flatMap_map]
+    rfl
+  | neg a ih =>
+    simp only [chunks, Projection.RootTemplates.pass, form, encode, List.flatMap_cons, ChunkResult] at *
+    rw [ih]
   | conj a b ha hb | disj a b ha hb =>
-    simp [chunks,pass,form,ChunkResult,List.flatMap_append,ha,hb,encode,List.append_assoc]
+    simp only [chunks, Projection.RootTemplates.pass, form, ChunkResult, List.cons_append,
+      List.flatMap_cons, List.flatMap_append, encode] at *
+    rw [ha, hb]
   | ex i a ih =>
-    by_cases e : a.depth=0 <;> simp [chunks,pass,e,ChunkResult,form,ih,encode,List.flatMap_append,List.append_assoc]
+    by_cases e : a.depth = 0
+    · simp only [chunks, Projection.RootTemplates.pass, ite_eq_left e, ChunkResult, List.flatMap_cons,
+        List.flatMap_nil, List.append_nil]
+    · simp only [chunks, Projection.RootTemplates.pass, ite_eq_right e, form, List.cons_append,
+        List.flatMap_cons, List.flatMap_append, ChunkResult, encode, List.flatMap_nil] at *
+      rw [ih]
 
 private theorem chunk_bounds {f : Formula} {i : ℕ} {b : Formula} (h : Chunk.binder i b∈chunks f) :
     i≤f.maxVar ∧ b.depth=0 := by
@@ -50,7 +64,7 @@ private theorem chunk_bounds {f : Formula} {i : ℕ} {b : Formula} (h : Chunk.bi
   | bot | eq | le => simp [chunks] at h
   | neg a ih => exact ih (by simpa [chunks] using h)
   | conj a b ha hb | disj a b ha hb =>
-    simp only [chunks,List.mem_cons,List.mem_append] at h
+    simp only [chunks, List.cons_append, List.mem_cons, List.mem_append] at h
     rcases h with h|h|h
     · cases h
     · obtain ⟨u,v⟩ := ha h; exact ⟨u.trans (le_max_left _ _),v⟩
@@ -68,7 +82,7 @@ private theorem chunk_bounds {f : Formula} {i : ℕ} {b : Formula} (h : Chunk.bi
 syntax, including negation and unmatched outer delimiters, is copied. -/
 theorem pass_writer (d : ℕ) :
     PolynomialWriter (fun f : Scoped => encode (form f.val))
-      (fun f => encode (form (pass d f.val))) := by
+      (fun f => encode (form (Projection.RootTemplates.pass d f.val))) := by
   classical
   choose printer print spec using fun i : Fin 597 => ProjectionTape.project_body d i glyph
   let branch : Option (Fin 597) → List Token → Word
@@ -94,7 +108,8 @@ theorem pass_writer (d : ℕ) :
   apply (splitter.pull (fun f : Scoped => f.val)).comp
   obtain ⟨m,C,k,run⟩ := program_blocks_writer p
   refine ⟨m,C,k,fun f => ?_⟩
-  have output : ((chunks f.val).map Chunk.payload).flatMap p.run=encode (form (pass d f.val)) := by
+  have output : ((chunks f.val).map Chunk.payload).flatMap p.run =
+      encode (form (Projection.RootTemplates.pass d f.val)) := by
     rw [List.flatMap_map,← read_chunks]
     exact List.flatMap_congr (fun b hb => one f b hb)
   simpa only [output] using run ((chunks f.val).map Chunk.payload)
@@ -105,7 +120,8 @@ theorem eliminate_writer (h d : ℕ) :
   induction h generalizing d with
   | zero => simpa [eliminateBounded] using (TapeFraming.prefix_writer []).pull (fun f : Scoped => encode (form f.val))
   | succ h ih =>
-    let next (f : Scoped) : Scoped := ⟨pass d f.val,(pass_vars d f.val).trans f.property⟩
+    let next (f : Scoped) : Scoped :=
+      ⟨Projection.RootTemplates.pass d f.val, (pass_vars d f.val).trans f.property⟩
     exact (pass_writer d).comp ((ih (nextDegree d)).pull next)
 
 end IsohedralPolycube.NativePass

@@ -1,4 +1,5 @@
 module
+public import IsohedralPolycube.CoefficientSize
 
 public import IsohedralPolycube.VoxelTapeReader
 public import IsohedralPolycube.ShortDivision
@@ -93,7 +94,7 @@ theorem tableWord_length (s : List Z3) :
       (VoxelTape.signed (mk z j).1 ++ VoxelTape.digits (bits (mk z j).2)).length ≤ B := by
     have h := centered_coefficient_code_length s z hz j
     rw [termCode_const_length] at h
-    simp [mk,f,B,VoxelTape.signed,digits_length]
+    simp [mk, f, B, VoxelTape.signed, digits_length] at h ⊢
     omega
   have row (z) (hz : z ∈ s) : (rowWord (mk z)).length ≤ 3*B := by
     have a := part z hz 0

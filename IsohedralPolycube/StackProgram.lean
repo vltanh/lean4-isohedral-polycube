@@ -26,11 +26,15 @@ inductive Exec : Cmd R A → Stacks R A → ℕ → Stacks R A → Prop where
   | loopTrue {g p s t u n m} : g (heads s)=true → Exec p s n t → Exec (.loop g p) t m u →
       Exec (.loop g p) s (n+2+m) u
 
+theorem Exec.edit_of {e : Heads R A → Edits R A} {s t : Stacks R A}
+    (result : change (e (heads s)) s = t) : Exec (.edit e) s 1 t :=
+  result ▸ Exec.edit e s
+
 def PC : Cmd R A → Type
   | .skip => Unit | .edit _ => Bool | .seq p q => Sum (PC p) (PC q)
   | .when _ p q => Option (Sum (PC p) (PC q)) | .loop _ p => Option (PC p)
 
-instance finite (p : Cmd R A) : Fintype (PC p) := by
+noncomputable instance finite (p : Cmd R A) : Fintype (PC p) := by
   induction p with
   | skip => exact inferInstanceAs (Fintype Unit)
   | edit => exact inferInstanceAs (Fintype Bool)
@@ -76,7 +80,8 @@ theorem Trace.bind {r : Rule R A S} {v : Rule R A T} {q s n u} (h : Trace r q s 
   | done z => simpa only [Nat.zero_add,Nat.add_comm 1] using
       Trace.step (q:=f _) (s:=_) (by rw [eq,z]; rfl) later
   | @step q t e s n u z h ih =>
-    have out := Trace.step (q:=f q) (s:=s) (by rw [eq,z]; rfl) ih
+    have out := Trace.step (r := v) (q := f q) (t := f t) (e := e) (s := s)
+      (by rw [eq, z]; rfl) (ih later)
     convert out using 1 <;> omega
 
 theorem compile {p : Cmd R A} {s n u} (h : Exec p s n u) : Trace (rule p) (entry p) s n u := by
@@ -85,14 +90,17 @@ theorem compile {p : Cmd R A} {s n u} (h : Exec p s n u) : Trace (rule p) (entry
   | edit => exact .step rfl (.done rfl)
   | @seq p q s t u n m _ _ left right =>
     exact left.bind Sum.inl (.inr (entry q)) (fun _ _ => rfl) (right.lift Sum.inr (fun _ _ => rfl))
-  | whenTrue g _ run =>
-    exact .step (by simp [rule,entry,g]) (run.lift (some ∘ Sum.inl) (fun _ _ => rfl))
-  | whenFalse g _ run =>
-    exact .step (by simp [rule,entry,g]) (run.lift (some ∘ Sum.inr) (fun _ _ => rfl))
+  | @whenTrue g p q s n u test _ run =>
+    exact Trace.step (t := some (.inl (entry p))) (e := idle)
+      (by simp [rule, entry, test]; rfl) (run.lift (some ∘ Sum.inl) (fun _ _ => rfl))
+  | @whenFalse g p q s n u test _ run =>
+    exact Trace.step (t := some (.inr (entry q))) (e := idle)
+      (by simp [rule, entry, test]; rfl) (run.lift (some ∘ Sum.inr) (fun _ _ => rfl))
   | loopFalse g => exact .done (by simp [rule,entry,g])
   | @loopTrue g p s t u n m eq _ _ body next =>
     have inside := body.bind some (none : PC (.loop g p)) (fun _ _ => rfl) next
-    have start := Trace.step (q:=entry (.loop g p)) (s:=s) (by simp [rule,entry,eq]) inside
+    have start := Trace.step (r := rule (.loop g p)) (q := entry (.loop g p))
+      (s := s) (t := some (entry p)) (e := idle) (by simp [rule, entry, eq]) inside
     convert start using 1 <;> omega
 
 def table (p : Cmd R A) (finish : Heads R A → Word) : Table (PC p) R A := fun q h =>
@@ -101,14 +109,21 @@ def table (p : Cmd R A) (finish : Heads R A → Word) : Table (PC p) R A := fun 
 theorem native {p : Cmd R A} (finish : Heads R A → Word) {q s n u} (h : Trace (rule p) q s n u) :
     ∃ y, Moves (table p finish) n ⟨q,s⟩ y ∧ next (table p finish) y=.inr (finish (heads u)) := by
   induction h with
-  | done eq => exact ⟨_,.refl _,by simp [next,table,heads] at eq ⊢; rw [eq]⟩
-  | step eq _ ih =>
+  | @done q s eq =>
+    refine ⟨_, .refl _, ?_⟩
+    change rule p q (fun r => (s r).head?) = none at eq
+    simp [next, table, eq]
+    rfl
+  | @step q t e s n u eq _ ih =>
     obtain ⟨y,path,done⟩ := ih
-    exact ⟨y,.step (by simp [next,table,change,heads] at eq ⊢; rw [eq]) path,done⟩
+    refine ⟨y, .step ?_ path, done⟩
+    change rule p q (fun r => (s r).head?) = some (t, e) at eq
+    simp [next, table, eq]
+    rfl
 
 theorem writer [Fintype R] [Fintype A] (rs : List R) (covers : ∀r,r∈rs) (p : Cmd R A)
     (finish : Heads R A → Word) (input : I → Stacks R A) (out : I → Word) (C d : ℕ)
-    (run : ∀i, ∃ n u, n≤C*((raw rs ⟨entry p,input i⟩).length+1)^d ∧
+    (run : ∀i, ∃ n u, n ≤ C*((raw rs ⟨entry p,input i⟩).length+1)^d ∧
       Exec p (input i) n u ∧ finish (heads u)=out i) :
     PolynomialWriter (fun i => code rs ⟨entry p,input i⟩) out := by
   apply compile_poly rs covers (table p finish) C d

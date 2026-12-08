@@ -54,8 +54,12 @@ theorem linear_part_order_dvd_48 (G : Subgroup Rigid)
     apply Subtype.ext
     apply LinearIsometryEquiv.ext
     exact fun x => LinearMap.congr_fun same x
-  have orth (h : H) : (σ h).transpose * σ h = 1 :=
-    Matrix.mem_orthogonalGroup_iff'.mp (h.val.toMatrix_mem_unitaryGroup cartBasis cartBasis)
+  have orth (h : H) : (σ h).transpose * σ h = 1 := by
+    change (LinearMap.toMatrix cartBasis.toBasis cartBasis.toBasis
+      h.val.toLinearEquiv.toLinearMap).transpose *
+      LinearMap.toMatrix cartBasis.toBasis cartBasis.toBasis h.val.toLinearEquiv.toLinearMap = 1
+    have hu := Matrix.mem_unitaryGroup_iff'.mp (h.val.toMatrix_mem_unitaryGroup cartBasis cartBasis)
+    simpa only [Matrix.star_eq_conjTranspose, Matrix.conjTranspose_eq_transpose_of_trivial] using hu
   apply orthogonal_order_dvd_48 σ faithful orth
   intro h
   obtain ⟨g,hg⟩ := MonoidHom.mem_range.mp h.property
@@ -76,8 +80,10 @@ theorem linear_part_order_dvd_48 (G : Subgroup Rigid)
     change B (cartBasis i) = B (zvec (unit i))
     congr 1
     ext k
-    by_cases e : k=i <;> simp [cartBasis,EuclideanSpace.basisFun_apply,
-      EuclideanSpace.single_apply,zvec,unit,e,eq_comm]
+    by_cases e : k = i
+    · subst k
+      simp [cartBasis, EuclideanSpace.basisFun_apply, zvec, unit]
+    · simp [cartBasis, EuclideanSpace.basisFun_apply, zvec, unit, e, Ne.symm e]
   have repr (z : Z3) (i : Axis) : b.repr (B (zvec z)) i = (z i:ℝ) := by
     change cartBasis.toBasis.repr (B.symm (B (zvec z))) i = _
     rw [B.symm_apply_apply,OrthonormalBasis.coe_toBasis_repr_apply,EuclideanSpace.basisFun_repr] <;> rfl
@@ -110,8 +116,11 @@ theorem translation_lattice_of_finite_linear_parts (G : Subgroup Rigid)
   have lift (h : H) : ∃ g : G, f g = h.val := MonoidHom.mem_range.mp h.property
   choose r hr using lift
   have all (g : G) : ∃ h : H,
-      g.val.toRealLinearIsometryEquiv = (r h).val.toRealLinearIsometryEquiv :=
-    ⟨f.rangeRestrict g,(hr _).symm⟩
+      g.val.toRealLinearIsometryEquiv = (r h).val.toRealLinearIsometryEquiv := by
+    refine ⟨f.rangeRestrict g, ?_⟩
+    have eq := (hr (f.rangeRestrict g)).symm
+    change f g = f (r (f.rangeRestrict g)) at eq
+    exact eq
   obtain ⟨B,lattice,reps,cover⟩ := translation_lattice_of_covering_linear_parts
     G proper dense ⟨r,all⟩
   have card : Fintype.card H ≤ 48 := by
@@ -127,6 +136,9 @@ theorem translation_lattice_of_finite_linear_parts (G : Subgroup Rigid)
   intro g
   obtain ⟨h,z,hz⟩ := cover g
   obtain ⟨i,hi⟩ := onto h
-  exact ⟨i,z,by rw [hi]; exact hz⟩
+  refine ⟨i, z, ?_⟩
+  change g.val = slide (B (zvec z)) * (reps (decode i)).val
+  rw [hi]
+  exact hz
 
 end IsohedralPolycube

@@ -57,9 +57,12 @@ theorem verdict_computes (eq : Bool) (x y : Word) :
       obtain ⟨a,b⟩ := p
       have h : nextBit eq (orderBit eq o) a b=orderBit eq (step o (a,b)) := by
         cases eq <;> cases a <;> cases b <;> cases o <;> rfl
-      change verdict eq _ cs=_
-      rw [h]; exact ih _
-  cases eq <;> simpa only [GroundWords.compare,cols_align] using go (align x y) .eq
+      change verdict eq (nextBit eq (orderBit eq o) a b) cs =
+        orderBit eq (cs.foldl step (step o (a, b)))
+      rw [h]
+      exact ih _
+  have initial : orderBit eq .eq = true := by cases eq <;> rfl
+  simpa only [initial, GroundWords.compare, cols_align, step] using go (align x y) .eq
 
 theorem low_len (c : Bool) (cs : List Column) : (lowDigits c cs).length=cs.length := by
   induction cs generalizing c with

@@ -1,5 +1,5 @@
 module
-public import IsohedralPolycube.FieldValues
+public import IsohedralPolycube.PhysicalTerms
 @[expose] public section
 namespace IsohedralPolycube.PositionValues
 open ObservedFields PhysicalSource PhysicalTerms TemplateProgram TemplateSyntax BlockLoops Search
@@ -11,7 +11,9 @@ theorem any_apply {A} (p : A → Bool) (xs : List A) : (PhysicalTerms.any p).app
 
 theorem picked_mark {A} (p : A → Bool) (l : List A) (a : A) (r : List A) :
     (picked p).apply (mark l a r) = p a := by
-  simp [picked,any_apply,mark,List.any_append,List.any_map,Function.comp_def]
+  have no (w : List A) : (w.any fun _ => false) = false :=
+    List.any_eq_false.mpr (by simp)
+  simp [picked, any_apply, mark, List.any_append, List.any_map, Function.comp_def, no]
 
 def selections {A B} (p : A → Bool) (f : List A → A → List A → B) (l : List A) : List A → List B
   | [] => []
@@ -20,8 +22,9 @@ def selections {A B} (p : A → Bool) (f : List A → A → List A → B) (l : L
 theorem selections_eq {A B} (p : A → Bool) (f : List (A×Bool) → B) (l r : List A) :
     ((rowsFrom l r).filter (picked p).apply).map f = selections p (fun l a r => f (mark l a r)) l r := by
   induction r generalizing l with
-  | nil => rfl
+  | nil => simp [rowsFrom, selections]
   | cons a r ih =>
+    rw [rowsFrom]
     change (((mark l a r)::rowsFrom (l++[a]) r).filter (picked p).apply).map f=_
     cases h : p a <;> simp [selections,picked_mark,h,ih]
 
@@ -30,8 +33,9 @@ theorem selected_length {A} (p : A → Bool) (xs : List A) :
   have h (l r : List A) :
       ((rowsFrom l r).filter (picked p).apply).length = (r.filter p).length := by
     induction r generalizing l with
-    | nil => rfl
+    | nil => simp [rowsFrom]
     | cons a r ih =>
+      rw [rowsFrom]
       change (((mark l a r)::rowsFrom (l++[a]) r).filter (picked p).apply).length=_
       cases e : p a <;> simp [picked_mark,e,ih]
   exact h [] xs
@@ -50,11 +54,14 @@ theorem positions_map {A B} (f : A → B) (p : B → Bool) (w : List A) :
   have q (l r : List A) : (((rowsFrom l r).filter (picked (p ∘ f)).apply).map
       (List.map (flagMap f))) = ((rowsFrom (l.map f) (r.map f)).filter (picked p).apply) := by
     induction r generalizing l with
-    | nil => rfl
+    | nil => simp [rowsFrom]
     | cons a r ih =>
+      simp only [List.map_cons, rowsFrom]
       change ((mark l a r::rowsFrom (l++[a]) r).filter _).map _ = (mark (l.map f) (f a) (r.map f)::
         rowsFrom (l.map f++[f a]) (r.map f)).filter _
-      cases h : p (f a) <;> simp [picked_mark,Function.comp_def,h,ih,List.map_append]
+      cases h : p (f a) <;> simp [picked_mark, Function.comp_def, h] <;>
+        simpa only [List.map_append, List.map_cons, List.map_nil, Function.comp_def] using
+          ih (l ++ [a])
   exact q [] w
 
 theorem selected_base {A} (p : A → Bool) (w : List A) {v} (h : v ∈ positions (picked p) w) :
@@ -100,15 +107,19 @@ def prior {A} (p hit : A → Bool) : List A → ℕ
 theorem precedes_mark {A} (p hit : A → Bool) (l : List A) (a : A) (r : List A) :
     (precedes (fun t : A×Bool => t.2 && p t.1) (hit ∘ Prod.fst)).apply (mark l a r) =
     (p a && r.any hit) := by
-  let o := precedes (fun t : A×Bool => t.2 && p t.1) (hit ∘ Prod.fst)
+  let update (t : A × Bool) (s : Bool × Bool) :=
+    (hit t.1 || s.1, s.2 || ((t.2 && p t.1) && s.1))
   have off (xs : List A) (s : Bool×Bool) :
-      ((xs.map (fun a => (a,false))).foldr o.move s) = (xs.any hit || s.1,s.2) := by
+      (xs.map (fun a => (a,false))).foldr update s = (xs.any hit || s.1,s.2) := by
     induction xs with
-    | nil => simp
-    | cons a xs ih => simp only [List.map_cons,List.foldr_cons,ih,List.any_cons]
-                      simp [o,precedes,Bool.or_assoc]
-  change ((mark l a r).foldr o.move (false,false)).2=_
-  simp [mark,List.foldr_append,off,o,precedes]
+    | nil => cases s; rfl
+    | cons a xs ih =>
+      change update (a, false) ((xs.map (fun b => (b, false))).foldr update s) = _
+      rw [ih]
+      simp [update, List.any_cons, Bool.or_assoc]
+  change ((mark l a r).foldr update (false,false)).2 = _
+  rw [mark, List.foldr_append, List.foldr_cons, off, off]
+  simp [update]
 
 theorem earlier_length {A} (p hit : A → Bool) (w : List A) :
     (positions (precedes (fun t : A×Bool => t.2 && p t.1) (hit ∘ Prod.fst)) w).length =
@@ -116,8 +127,9 @@ theorem earlier_length {A} (p hit : A → Bool) (w : List A) :
   let g := precedes (fun t : A×Bool => t.2 && p t.1) (hit ∘ Prod.fst)
   have aux (l r : List A) : ((rowsFrom l r).filter g.apply).length = prior p hit r := by
     induction r generalizing l with
-    | nil => rfl
+    | nil => simp [rowsFrom, prior]
     | cons a r ih =>
+      rw [rowsFrom]
       change ((mark l a r::rowsFrom (l++[a]) r).filter g.apply).length=_
       cases e : p a && r.any hit <;> simp [g,precedes_mark,e,prior,ih,add_comm]
   exact aux [] w
@@ -126,18 +138,21 @@ theorem prior_map {A B} (f : A → B) (p h : B → Bool) (xs : List A) :
     prior (p ∘ f) (h ∘ f) xs = prior p h (xs.map f) := by
   induction xs with
   | nil => rfl
-  | cons a r ih => simp [prior,ih,List.any_map,Function.comp_def]
+  | cons a r ih =>
+    simp only [prior, List.map_cons, List.any_map]
+    rw [ih]
+    rfl
 
 theorem prior_mark {A} (p : A → Bool) (l : List A) (a : A) (r : List A) :
     prior (p ∘ Prod.fst) Prod.snd (mark l a r)=(l.filter p).length := by
-  have off (xs : List A) : prior (p ∘ Prod.fst) Prod.snd (FieldValues.off xs)=0 := by
+  have off (xs : List A) : prior (p ∘ Prod.fst) Prod.snd (xs.map fun b => (b, false)) = 0 := by
     induction xs with
     | nil => rfl
-    | cons b xs ih => simp [prior,FieldValues.off,List.any_map,Function.comp_def] at ih ⊢; exact ih
+    | cons b xs ih => simp [prior, List.any_map, Function.comp_def] at ih ⊢; exact ih
   induction l with
-  | nil => simpa [mark,prior,List.any_map,Function.comp_def,FieldValues.off] using off r
+  | nil => simpa [mark, prior, List.any_map, Function.comp_def] using off r
   | cons b l ih => cases h : p b <;>
-      simp [mark,prior,List.any_append,List.any_map,Function.comp_def,h,Nat.add_comm] at ih ⊢ <;> exact ih
+      simp [mark,prior,List.any_append,List.any_map,Function.comp_def,h] at ih ⊢ <;> omega
 
 def indexValue {A} (read : A → Cell) (sel : A → Bool) (w : List A) : ℤ :=
   (prior (shift ∘ read) sel w : ℤ) - ((w.filter (leftMark ∘ read)).length : ℤ)
@@ -145,7 +160,8 @@ def indexValue {A} (read : A → Cell) (sel : A → Bool) (w : List A) : ℤ :=
 theorem displacement_value {A} (read : A → Cell) (sel : A → Bool) (w : List A) (v : ℕ → ℝ) :
     ((displacement read sel).tree w).val v = (indexValue read sel w : ℝ) := by
   simp [displacement,indexValue,TermP.sub,TermP.add,TermP.mul,TermP.fixed,Term.val,tally_value,
-    earlier_length,selected_length,sub_eq_add_neg]
+    selected_length,sub_eq_add_neg]
+  exact earlier_length (shift ∘ read) sel w
 
 theorem index_map {A B} (f : A → B) (read : B → Cell) (sel : B → Bool) (w : List A) :
     indexValue (read ∘ f) (sel ∘ f) w = indexValue read sel (w.map f) := by

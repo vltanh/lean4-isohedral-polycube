@@ -36,8 +36,7 @@ theorem divide_spec (d : ℕ) (hd : 0 < d) (bs : Word) :
     split <;> rename_i h
     · have sub : 2*r+digit b-d+d = 2*r+digit b := Nat.sub_add_cancel h
       refine ⟨by simp [hl],by omega,?_⟩
-      simp only [value,digit,if_true] at ⊢
-      change _+2*value bs = d*(1+2*value qs) + (2*r+digit b-d)
+      change digit b + 2 * value bs = d * (1 + 2 * value qs) + (2 * r + digit b - d)
       rw [hv]
       nlinarith [sub]
     · refine ⟨by simp [hl],by omega,?_⟩

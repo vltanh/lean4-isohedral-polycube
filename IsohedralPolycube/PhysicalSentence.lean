@@ -4,6 +4,7 @@ public import IsohedralPolycube.PhysicalTerms
 
 @[expose] public section
 
+noncomputable section
 namespace IsohedralPolycube.PhysicalSentence
 
 open TemplateProgram TemplateSyntax PhysicalTerms PhysicalSource BlockLoops Search
@@ -76,7 +77,8 @@ def gridFold {A} (read : A → Cell) (isAll : Bool) (p : FormP (Triple A)) : For
       induction xs with
       | nil => rfl
       | cons a xs ih =>
-        cases isAll <;> simp [op,tag,formulaCode,List.flatMap_cons,ih,List.append_assoc]
+        cases isAll <;> simp [op, tag] at ih <;>
+          simp [op, tag, formulaCode, List.flatMap_cons, ih, List.append_assoc]
     simpa only [eq] using h⟩
 
 def axisSelect {A} (j : Axis) : Triple A → Bool := fun p =>
@@ -124,7 +126,7 @@ def branch {A} (read : A → Cell) (q : ℕ) : FormP A :=
   let bound := fun k => (bc k).mul (bc k)
   let det := bc q
   let frob := (FormP.le (.fixed (sum3 fun i => dot (basisVars i) (basisVars i)))
-    (bound 1000)).and (.fixed (frobenius inverseVars 10))
+    (bound 1000)).and (.fixed (Search.frobenius inverseVars 10))
   let determinant := (FormP.eq (.fixed (det3 basisVars)) det).or
     (.eq (.fixed (det3 basisVars)) ((TermP.fixed (.const (-1))).mul det))
   let rigid := fun i => (FormP.fixed (eqId (tr (rotVars i)) (rotVars i))).and
@@ -139,6 +141,6 @@ def sentence (s : List Z3) := template.tree (cells s)
 /-- One ordinary binary single-tape writer with a uniform polynomial clock.
 The 48-way group bound and loop depth are fixed before seeing the input. -/
 theorem sentence_writer : PolynomialWriter voxelsCode (fun s => formulaCode (sentence s)) :=
-  template.prints.writer voxelsCode cells (fun s => by simp [cells] <;> omega) cells_writer
+  template.prints.writer voxelsCode cells (fun s => by simp [cells]) cells_writer
 
 end IsohedralPolycube.PhysicalSentence

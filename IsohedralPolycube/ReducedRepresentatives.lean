@@ -22,7 +22,8 @@ def reposition (d : Fin q → Z3) (hb : d F.base = 0) : Frame q where
     apply IsometryEquiv.ext
     intro x
     change F.move F.base x + F.shift (d F.base) = x
-    simp [F.base_move, hb]
+    rw [F.base_move, hb, shift_zero, add_zero]
+    rfl
 
 private theorem reposition_tile (d : Fin q → Z3) (hb : d F.base = 0) (P : Set V)
     (i : Fin q) (z : Z3) :

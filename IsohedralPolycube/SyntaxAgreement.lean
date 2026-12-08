@@ -1,5 +1,5 @@
 module
-public import IsohedralPolycube.GridValues
+public import IsohedralPolycube.FormulaCode
 @[expose] public section
 namespace IsohedralPolycube.SyntaxAgreement
 open Search

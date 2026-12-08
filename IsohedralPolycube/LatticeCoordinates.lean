@@ -96,7 +96,10 @@ theorem reduced_coordinates_of_columns (B : V ≃ₗ[ℝ] V)
       ext i; fin_cases i <;> simp [e,EuclideanSpace.single_apply]
     calc
       _ = E.repr (B (x 0 • e 0 + x 1 • e 1 + x 2 • e 2)) := congrArg (fun y => E.repr (B y)) hx
-      _ = _ := by simp only [map_add,map_smul]; rw [cu,cv,cw]
+      _ = _ := by
+        simp only [map_add, map_smul]
+        change x 0 • E.repr u + x 1 • E.repr v + x 2 • E.repr w = _
+        rw [cu, cv, cw]
   let H : ReducedTriangularCoordinates B := {
     orthogonal := E.repr.symm
     r₀ := ‖u‖, r₁ := ‖s‖, r₂ := ‖l‖, a := a, b := b, c := c

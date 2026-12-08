@@ -4,7 +4,7 @@ public import IsohedralPolycube.QuantifierElimination
 
 @[expose] public section
 noncomputable section
-local attribute [instance] Classical.propDecidable
+attribute [local instance] Classical.propDecidable
 namespace IsohedralPolycube.Search.Projection.RootTemplates
 open Polynomial Parametric
 
@@ -33,7 +33,7 @@ def selected (p : ℝ[X]) (k : ℕ) : ℝ :=
 
 theorem select_rank {p : ℝ[X]} {x : ℝ} (hx : x∈rootsOf p) : selected p (below p x)=x := by
   have ex : ∃ y,ranked p (below p x) y := ⟨x,hx,rfl⟩
-  simp only [selected,dif_pos ex]
+  simp only [selected, dite_eq_left ex]
   exact rank_unique (Classical.choose_spec ex) ⟨hx,rfl⟩
 
 theorem rank_bound {p : ℝ[X]} {x : ℝ} (hx : x∈rootsOf p) : below p x<p.natDegree := by
@@ -75,11 +75,12 @@ private theorem below_queries (p : ℝ[X]) (x : ℝ) :
     rcases lt_trichotomy r x with h|rfl|h
     · have h1 := sub_neg.mpr h
       have h2 := sq_pos_of_ne_zero h1.ne
-      simp [sgn,h,h1,h2.not_lt,h2.ne',h1.ne]
+      norm_num [sgn, h, h1, not_lt_of_gt h2, ne_of_gt h2, le_of_lt h2]
     · simp [sgn]
     · have h1 := sub_pos.mpr h
       have h2 := sq_pos_of_ne_zero h1.ne'
-      simp [sgn,h.not_gt,h1.not_lt,h1.ne',h2.not_lt,h2.ne']
+      norm_num [sgn, not_lt_of_gt h, not_lt_of_gt h1, ne_of_gt h1, le_of_lt h1,
+        not_lt_of_gt h2, ne_of_gt h2, le_of_lt h2]
   simp only [tarskiQuery]
   rw [← Finset.sum_sub_distrib]
   simp only [eval_pow,eval_sub,eval_X,eval_C,point]
@@ -134,7 +135,7 @@ theorem selected_pred {p : Env → ℝ[X]} (hp : Poly p) (k slot : ℕ)
   obtain ⟨f,fd,h⟩ := left
   refine ⟨f,fd,fun v => (h v).trans ?_⟩
   by_cases some : ∃ x,ranked (p v) k x
-  · simp only [selected,dif_pos some,some,not_true_eq_false,false_and,or_false]
+  · simp only [selected, some, not_true_eq_false, false_and, or_false]
     exact ⟨fun a => rank_unique (Classical.choose_spec some) a,fun a => a ▸ Classical.choose_spec some⟩
   · simp [selected,some,show ¬ranked (p v) k (v slot) from fun h => some ⟨_,h⟩,eq_comm]
 
@@ -151,9 +152,14 @@ theorem model_poly (d lane : ℕ) : Poly (model d lane) := by
     | insert j s hj ih =>
       have f := poly_mul (poly_C (scalar_rat (((i:ℚ)-j)⁻¹))) (poly_sub poly_X (poly_C (scalar_rat j)))
       simpa [Finset.prod_insert,hj,Lagrange.basisDivisor] using poly_mul f ih
-  simpa only [model,Lagrange.interpolate_apply,Lagrange.basis] using
-    poly_sum (Finset.range (d+1)) (fun i => poly_mul
-      (poly_C (scalar_var (2+lane*(d+1)+i))) (prod ((Finset.range (d+1)).erase i) i))
+  have hModel : model d lane = fun v =>
+      ∑ i ∈ Finset.range (d + 1), C (v (2 + lane * (d + 1) + i)) *
+        ∏ j ∈ (Finset.range (d + 1)).erase i, Lagrange.basisDivisor (i : ℝ) (j : ℝ) := by
+    funext v
+    simp only [model, Lagrange.interpolate_apply, Lagrange.basis]
+  rw [hModel]
+  exact poly_sum (Finset.range (d + 1)) (fun i => poly_mul
+    (poly_C (scalar_var (2 + lane * (d + 1) + i))) (prod ((Finset.range (d + 1)).erase i) i))
 
 theorem model_indep (d lane slot : ℕ) (hs : slot<2) (v : Env) (r : ℝ) :
     model d lane (Function.update v slot r)=model d lane v := by
@@ -162,7 +168,10 @@ theorem model_indep (d lane slot : ℕ) (hs : slot<2) (v : Env) (r : ℝ) :
   intro i _
   exact Function.update_of_ne (by omega) _ _
 
-inductive Mode | zero | atRoot | left | right | midpoint deriving DecidableEq,Fintype
+inductive Mode | zero | atRoot | left | right | midpoint deriving DecidableEq
+
+instance : Fintype Mode :=
+  Fintype.ofList [.zero, .atRoot, .left, .right, .midpoint] (by intro m; cases m <;> simp)
 
 def Mode.point : Mode → ℝ → ℝ → ℝ
   | .zero,_,_ => 0

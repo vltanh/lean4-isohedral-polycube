@@ -4,7 +4,7 @@ public import IsohedralPolycube.SturmQuery
 
 @[expose] public section
 noncomputable section
-local attribute [instance] Classical.propDecidable
+attribute [local instance] Classical.propDecidable
 namespace IsohedralPolycube.Search.Projection.Parametric
 
 /-! Finite branching by quantifier-free polynomial tests. A leaf carrying a
@@ -26,7 +26,10 @@ def Plan.bind (p : Plan α) (g : α → Plan β) : Plan β :=
 
 theorem Plan.run_bind (p : Plan α) (g : α → Plan β) (v : Env) :
     (p.bind g).run v=(g (p.run v)).run v := by
-  induction p <;> simp_all [Plan.bind,Plan.run] <;> split_ifs <;> simp_all
+  induction p with
+  | leaf a => rfl
+  | test f free yes no ihYes ihNo =>
+    by_cases h : f.TrueAt v <;> simp [Plan.bind, Plan.run, h, ihYes, ihNo]
 
 def Plan.formula : Plan Bool → Formula
   | .leaf true => .neg .bot
@@ -127,16 +130,21 @@ theorem scalar_inv {a : Env → ℝ} (ha : Scalar a) : Scalar (fun v => (a v)⁻
   let inv (s : Fraction) : Plan Fraction := .test (.eq s.1 (.const 0)) rfl
     (.leaf (.const 0,.const 1)) (.leaf (.mul s.1 s.2,.mul s.1 s.1))
   refine ⟨p.bind inv,fun v => ?_⟩
-  rw [Plan.run_bind,← (hp v).2]
-  simp only [inv,Plan.run,Formula.TrueAt,Term.val,Rat.cast_zero,Rat.cast_one]
+  rw [Plan.run_bind]
+  dsimp only
+  rw [← (hp v).2]
+  simp only [inv, Plan.run, Formula.TrueAt, Term.val, Rat.cast_zero]
   split_ifs with h
-  · simp [h]
-  · exact ⟨mul_self_pos.mpr h,by field_simp [h,(hp v).1.ne']⟩
+  · norm_num [Term.val, h]
+  · refine ⟨mul_self_pos.mpr h, ?_⟩
+    simp only [Term.val]
+    field_simp [h, (hp v).1.ne']
 
 theorem scalar_zero_test {a : Env → ℝ} (ha : Scalar a) : Predicate (fun v => a v=0) := by
   obtain ⟨p,hp⟩ := ha
   let q := p.bind (fun s => Plan.test (.eq s.1 (.const 0)) rfl (.leaf true) (.leaf false))
   refine ⟨q.formula,q.formula_spec.1,fun v => ?_⟩
+  change q.formula.TrueAt v ↔ a v = 0
   rw [q.formula_spec.2,← (hp v).2]
   simp [q,Plan.run_bind,Plan.run,Formula.TrueAt,Term.val,div_eq_zero_iff,(hp v).1.ne']
 
@@ -144,8 +152,9 @@ theorem scalar_le_zero {a : Env → ℝ} (ha : Scalar a) : Predicate (fun v => a
   obtain ⟨p,hp⟩ := ha
   let q := p.bind (fun s => Plan.test (.le s.1 (.const 0)) rfl (.leaf true) (.leaf false))
   refine ⟨q.formula,q.formula_spec.1,fun v => ?_⟩
+  change q.formula.TrueAt v ↔ a v ≤ 0
   rw [q.formula_spec.2,← (hp v).2]
-  simp [q,Plan.run_bind,Plan.run,Formula.TrueAt,Term.val,div_nonpos_iff_of_pos_right (hp v).1]
+  simp [q, Plan.run_bind, Plan.run, Formula.TrueAt, Term.val, div_le_iff₀ (hp v).1]
 
 theorem scalar_sum {ι : Type} (s : Finset ι) {a : ι → Env → ℝ} (h : ∀ j, Scalar (a j)) :
     Scalar (fun v => ∑ j∈s, a j v) := by

@@ -4,7 +4,7 @@ public import IsohedralPolycube.PolynomialProbes
 
 @[expose] public section
 noncomputable section
-local attribute [instance] Classical.propDecidable
+attribute [local instance] Classical.propDecidable
 namespace IsohedralPolycube.Search.Projection
 
 /-! Univariate sign determination for one lift of the actual feasibility
@@ -14,8 +14,21 @@ The list expansion below does not supply a polynomial clock. -/
 def sgn (x : ℝ) : ℚ := if x<0 then -1 else if x=0 then 0 else 1
 
 private theorem sgn_mul (x y : ℝ) : sgn (x*y)=sgn x * sgn y := by
-  rcases lt_trichotomy x 0 with hx | rfl | hx <;> rcases lt_trichotomy y 0 with hy | rfl | hy
-  all_goals simp_all [sgn,mul_neg_iff,mul_eq_zero,ne_of_gt,ne_of_lt] <;> split_ifs <;> first | norm_num | positivity | linarith
+  rcases lt_trichotomy x 0 with hx | rfl | hx
+  · rcases lt_trichotomy y 0 with hy | rfl | hy
+    · have hxy := mul_pos_of_neg_of_neg hx hy
+      norm_num [sgn, hx, hy, not_lt_of_gt hxy, ne_of_gt hxy, le_of_lt hxy]
+    · simp [sgn]
+    · have hxy := mul_neg_of_neg_of_pos hx hy
+      simp [sgn, hx, not_lt_of_gt hy, ne_of_gt hy, hxy]
+  · simp [sgn]
+  · rcases lt_trichotomy y 0 with hy | rfl | hy
+    · have hxy := mul_neg_of_pos_of_neg hx hy
+      simp [sgn, not_lt_of_gt hx, ne_of_gt hx, hy, hxy]
+    · simp [sgn]
+    · have hxy := mul_pos hx hy
+      simp [sgn, not_lt_of_gt hx, ne_of_gt hx, not_lt_of_gt hy, ne_of_gt hy,
+        not_lt_of_gt hxy, ne_of_gt hxy]
 
 abbrev QueryTerms := List (ℚ × Polynomial ℝ)
 
@@ -68,9 +81,14 @@ def weakIndicator (p : Polynomial ℝ) : QueryTerms := [(1,1),(-1/2,p),(-1/2,p*p
 private theorem indicators (p : Polynomial ℝ) (x : ℝ) :
     queryValue x (zeroIndicator p) = (if p.eval x=0 then 1 else 0) ∧
     queryValue x (weakIndicator p) = (if p.eval x≤0 then 1 else 0) := by
-  rcases lt_trichotomy (p.eval x) 0 with h|h|h <;>
-    simp [zeroIndicator,weakIndicator,queryValue,Polynomial.eval_mul,sgn_mul,sgn,h,
-      not_lt.mpr,le_of_lt,ne_of_lt,ne_of_gt,not_le.mpr]
+  rcases lt_trichotomy (p.eval x) 0 with h | h | h
+  · have hsq := mul_pos_of_neg_of_neg h h
+    norm_num [zeroIndicator, weakIndicator, queryValue, Polynomial.eval_mul, sgn, h,
+      ne_of_lt h, le_of_lt h, not_lt_of_gt hsq, ne_of_gt hsq, le_of_lt hsq]
+  · norm_num [zeroIndicator, weakIndicator, queryValue, Polynomial.eval_mul, sgn, h]
+  · have hsq := mul_pos h h
+    norm_num [zeroIndicator, weakIndicator, queryValue, Polynomial.eval_mul, sgn, not_lt_of_gt h,
+      ne_of_gt h, not_le_of_gt h, le_of_lt h, not_lt_of_gt hsq, ne_of_gt hsq, le_of_lt hsq]
 
 def signTerms (i : ℕ) (v : ℕ → ℝ) : Formula → QueryTerms
   | .bot | .ex _ _ => []
@@ -85,19 +103,24 @@ private theorem indicator_correct (f : Formula) (hf : f.depth=0) (i : ℕ) (v : 
   classical
   induction f with
   | bot => simp [signTerms,queryValue,Formula.TrueAt]
-  | eq a b => simpa [signTerms,eval_fiber,Formula.TrueAt,sub_eq_zero] using
-      (indicators (fiberTerm i v a-fiberTerm i v b) x).1
-  | le a b => simpa [signTerms,eval_fiber,Formula.TrueAt,sub_nonpos] using
-      (indicators (fiberTerm i v a-fiberTerm i v b) x).2
+  | eq a b =>
+    rw [signTerms, (indicators _ x).1]
+    by_cases ok : a.val (Function.update v i x) = b.val (Function.update v i x) <;>
+      simp [Formula.TrueAt, Polynomial.eval_sub, eval_fiber, sub_eq_zero, ok]
+  | le a b =>
+    rw [signTerms, (indicators _ x).2]
+    by_cases ok : a.val (Function.update v i x) ≤ b.val (Function.update v i x) <;>
+      simp [Formula.TrueAt, Polynomial.eval_sub, eval_fiber, ok]
   | neg f ih =>
     rw [signTerms,complement_value,ih hf]
-    change _ = if ¬ _ then 1 else 0
-    split_ifs <;> norm_num <;> tauto
+    by_cases ok : f.TrueAt (Function.update v i x) <;> simp [Formula.TrueAt, ok]
   | conj a b ha hb | disj a b ha hb =>
     change max a.depth b.depth=0 at hf
-    have A := ha (by omega); have B := hb (by omega)
-    simp only [signTerms,complement_value,product_value,A,B,Formula.TrueAt]
-    split_ifs <;> norm_num <;> tauto
+    have A := ha (by omega)
+    have B := hb (by omega)
+    by_cases pa : a.TrueAt (Function.update v i x) <;>
+      by_cases pb : b.TrueAt (Function.update v i x) <;>
+        simp [signTerms, complement_value, product_value, A, B, Formula.TrueAt, pa, pb]
   | ex j f _ => simp [Formula.depth] at hf
 
 /-- Tarski query over the distinct real roots of p. -/

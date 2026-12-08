@@ -88,9 +88,9 @@ participate in the right-associated conjunction, disjunction or sum. -/
 def positions {A} (test : Observe (A×Bool) Bool) (xs : List A) :=
   (rows xs).filter test.apply
 
-private theorem fold_print {A B} (test : Observe (A×Bool) Bool) (val : List (A×Bool) → B)
+theorem fold_print {A B} (test : Observe (A×Bool) Bool) (val : List (A×Bool) → B)
     (op : B → B → B) (z : B) (code : B → Word) (tag : Word)
-    (prefix : ∀ a b, code (op a b) = tag ++ code a ++ code b)
+    (code_eq : ∀ a b, code (op a b) = tag ++ code a ++ code b)
     (print : Printable fun w => code (val w)) :
     Printable fun w => code ((positions test w).foldr (fun x t => op (val x) t) z) := by
   have fold (xs : List (List (A×Bool))) :
@@ -99,7 +99,7 @@ private theorem fold_print {A B} (test : Observe (A×Bool) Bool) (val : List (A�
     induction xs with
     | nil => rfl
     | cons x xs ih =>
-      cases eq : test.apply x <;> simp [eq,ih,List.flatMap_cons,prefix,List.append_assoc]
+      cases eq : test.apply x <;> simp [eq,ih,List.flatMap_cons,code_eq,List.append_assoc]
   have h := (Printable.each (Printable.guard test ((Printable.constant tag).append print))).append
     (Printable.constant (code z))
   simpa only [positions,fold] using h

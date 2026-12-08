@@ -42,16 +42,16 @@ private theorem readMagnitude_prefix (digits rest : Word) :
 
 theorem magnitude_bits (n : ℕ) : magnitude (bits n) = n := by
   induction n using Nat.strong_induction_on with
-  | ind n ih =>
+  | h n ih =>
     by_cases hz : n = 0
     · subst n
-      rw [bits, dif_pos rfl]
+      rw [bits, dite_eq_left rfl]
       rfl
     · have less : n/2 < n := Nat.div_lt_self (Nat.pos_of_ne_zero hz) (by decide)
-      rw [bits, dif_neg hz, magnitude, ih _ less]
+      rw [bits, dite_eq_right hz, magnitude, ih _ less]
       by_cases odd : n%2 = 1 <;> simp [odd] <;> omega
 
-def readNatCode (w : Word) : Option (ℕ × Word) := do
+@[no_expose] def readNatCode (w : Word) : Option (ℕ × Word) := do
   let (n,rest) ← readWidth w
   readMagnitude n rest
 
@@ -72,7 +72,9 @@ private theorem readIntCode_prefix (z : ℤ) (rest : Word) :
     readIntCode (intCode z ++ rest) = some (z,rest) := by
   cases z with
   | ofNat n => simp [intCode, readIntCode, readNatCode_prefix]
-  | negSucc n => simp [intCode, readIntCode, readNatCode_prefix]
+  | negSucc n =>
+    simp [intCode, readIntCode, readNatCode_prefix]
+    omega
 
 private def voxelWord (z : Z3) : Word := intCode (z 0) ++ intCode (z 1) ++ intCode (z 2)
 
@@ -102,7 +104,7 @@ private theorem readVoxelList_prefix (s : List Z3) (rest : Word) :
 
 /-- Parse the count and its complete list, returning the unconsumed suffix.
 This statement covers arbitrary signed coordinates and zero-length lists. -/
-def readVoxels (w : Word) : Option (List Z3 × Word) := do
+@[no_expose] def readVoxels (w : Word) : Option (List Z3 × Word) := do
   let (n,rest) ← readNatCode w
   readVoxelList n rest
 
@@ -131,17 +133,5 @@ theorem compileVoxelWord_correct (s : List Z3) :
   have read := readVoxels_prefix s []
   rw [List.append_nil] at read
   simp [compileVoxelWord, read, PrefixWriter.serialize_correct]
-
-/-- The executable word compiler returns an output of polynomial binary size
-on every encoded list. -/
-theorem compileVoxelWord_output_bound :
-    ∃ C : ℕ, ∀ (s : List Z3) (w : Word), compileVoxelWord (voxelsCode s) = some w →
-      w.length ≤ C*((voxelsCode s).length+1)^153 := by
-  obtain ⟨C,h⟩ := sentence_encoding_polynomial
-  refine ⟨C,?_⟩
-  intro s w he
-  rw [compileVoxelWord_correct] at he
-  cases Option.some.inj he
-  exact h s
 
 end IsohedralPolycube

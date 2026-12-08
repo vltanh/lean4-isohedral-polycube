@@ -79,8 +79,10 @@ private theorem iteration {X} {encode : X → Word} {next : X → Sum X Word}
     obtain ⟨q,v,b,path,eq,halt⟩ := body h t agree
     rw [step] at good
     have read : v.here = some true := (trans eq good).readEq
+    have haltTrue := halt
+    rw [read] at haltTrue
     have endstep : Steps (rule m) (.work q) v 1 .finished (v.move none true) :=
-      Steps.one (by simp only [rule,halt,read])
+      Steps.one (by simp only [rule, read, haltTrue])
     refine ⟨k+1,?_,v.move none true,path.append endstep,?_⟩
     · simpa using Nat.add_le_add_right
         (hk.trans (Nat.mul_le_mul_left C (Nat.pow_le_pow_left (by omega : (encode x).length+1≤room+1) d))) 1
@@ -90,8 +92,10 @@ private theorem iteration {X} {encode : X → Word} {next : X → Sum X Word}
     obtain ⟨q,v,b,path,eq,halt⟩ := body h t agree
     rw [step] at good
     have read : v.here = some false := (trans eq good).readEq
+    have haltFalse := halt
+    rw [read] at haltFalse
     have restart : Steps (rule m) (.work q) v 1 (.work 0) (v.move none true) :=
-      Steps.one (by simp only [rule,halt,read])
+      Steps.one (by simp only [rule, read, haltFalse])
     have anew := trans ((trans eq good).move none true) (dropFlag false (encode y))
     obtain ⟨j,hj,z,hz,hout⟩ := ih (v.move none true) anew
     refine ⟨(k+1)+j,?_,z,(path.append restart).append hz,hout⟩
@@ -103,8 +107,8 @@ private theorem iteration {X} {encode : X → Word} {next : X → Sum X Word}
 private theorem clock (L n C d T a R b : ℕ) (bound : n ≤ T*(L+1)^a) :
     n*(C*(R*(L+1)^b+1)^d+1) ≤ (T*(C*(R+1)^d+1))*(L+1)^(a+b*d) := by
   let x := L+1
-  have hb : 1 ≤ x^b := by dsimp [x]; positivity
-  have hx : 1 ≤ x^(b*d) := by dsimp [x]; positivity
+  have hb : 1 ≤ x^b := Nat.one_le_pow _ _ (Nat.succ_pos _)
+  have hx : 1 ≤ x^(b*d) := Nat.one_le_pow _ _ (Nat.succ_pos _)
   have sz : R*x^b+1 ≤ (R+1)*x^b := by nlinarith
   have pow := Nat.pow_le_pow_left sz d
   rw [mul_pow,← pow_mul] at pow

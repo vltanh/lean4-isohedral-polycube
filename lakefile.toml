@@ -1,6 +1,7 @@
 name = "IsohedralPolycube"
 version = "0.1.0"
-defaultTargets = ["IsohedralPolycube", "Challenge", "EncodingChallenge", "RecognitionChallenge", "FeasibilityChallenge", "Solution"]
+keywords = ["math", "tilings"]
+defaultTargets = ["IsohedralPolycube", "Palomar"]
 
 [[require]]
 name = "mathlib"
@@ -9,18 +10,8 @@ rev = "065356127b1dc0016f66b7283ce0ce2c4055aa55"
 
 [[lean_lib]]
 name = "IsohedralPolycube"
+globs = ["IsohedralPolycube", "IsohedralPolycube.+"]
 
 [[lean_lib]]
-name = "Challenge"
-
-[[lean_lib]]
-name = "Solution"
-
-[[lean_lib]]
-name = "EncodingChallenge"
-
-[[lean_lib]]
-name = "RecognitionChallenge"
-
-[[lean_lib]]
-name = "FeasibilityChallenge"
+name = "Palomar"
+globs = ["Palomar.+"]

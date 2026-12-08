@@ -1,4 +1,5 @@
 module
+public import IsohedralPolycube.Bounds
 
 public import IsohedralPolycube.VoxelTapeReader
 
@@ -117,11 +118,11 @@ private def subN {r s} (x : Number r) (y : Number s) : Number (r-s) :=
 
 /-- Unary constants used for counts and lattice shifts. Their emitted
 constructors depend only on a bounded loop, without binary arithmetic. -/
-def tally : (n : ℕ) → Number (n : ℚ)
+@[no_expose] def tally : (n : ℕ) → Number (n : ℚ)
   | 0 => atom 0
   | n+1 => castN (by push_cast; ring) (addN (atom 1) (tally n))
 
-def integer (z : ℤ) : Number (z : ℚ) :=
+@[no_expose] def integer (z : ℤ) : Number (z : ℚ) :=
   match z with
   | .ofNat n => tally n
   | .negSucc n => castN (by push_cast; ring) (negN (tally (n+1)))
@@ -137,7 +138,7 @@ private def sumRows (s : List Z3) (j : Axis) : Number ((s.map fun z => (z j : �
 /-- All unbounded coordinate magnitudes occur as original signed integer
 literals. The single reciprocal is zero at n=0 and has numerator one
 and the original count as denominator for every nonempty input. -/
-def center (s : List Z3) (j : Axis) : Number (centroidCoordinate s j) :=
+@[no_expose] def center (s : List Z3) (j : Axis) : Number (centroidCoordinate s j) :=
   castN (by simp [centroidCoordinate,div_eq_mul_inv])
     (mulN (sumRows s j) (atom (1/(s.length:ℚ))))
 
@@ -152,7 +153,7 @@ theorem reciprocal_fields (n : ℕ) (h : 0<n) :
 Cartesian loops traverse marked prefixes of two copies of the radius
 list. Each original input voxel contributes a fixed-size block. -/
 structure Position where
-  prefix : List Unit
+  «prefix» : List Unit
   radius : List Unit
   deriving DecidableEq
 
@@ -160,7 +161,7 @@ def Position.value (p : Position) : ℤ := (p.prefix.length:ℤ) - p.radius.leng
 
 private def units : (l : List Unit) → Number (l.length : ℚ)
   | [] => atom 0
-  | _::l => castN (by push_cast; ring) (addN (atom 1) (units l))
+  | _::l => castN (by simp [add_comm]) (addN (atom 1) (units l))
 
 private def Position.closed (p : Position) : Number (p.value : ℚ) :=
   castN (by simp [Position.value]) (subN (units p.prefix) (units p.radius))
@@ -181,8 +182,10 @@ theorem positions_values {A} (k : ℕ) (xs : List A) :
   apply List.ext_getElem
   · simp [boundedIntegers,hu]; omega
   · intro i hi hj
-    have lt : i ≤ (u++u).length := by simpa using hi
-    simp [boundedIntegers,List.getElem_inits,List.length_take,min_eq_left lt,Position.value,hu]
+    simp only [List.length_map, List.length_inits] at hi
+    have lt : i ≤ (u++u).length := Nat.le_of_lt_succ hi
+    simp only [List.getElem_map, List.getElem_inits, List.length_take, min_eq_left lt,
+      Position.value, boundedIntegers, List.getElem_range, hu]
 
 abbrev Shift := Axis → Position
 def located (z : Shift) : Z3 := fun j => (z j).value
@@ -283,7 +286,7 @@ private def branchF (s : List Z3) (q : ℕ) :=
   binds (List.range (pointStart q)) (all tests id)
 
 private def paired (s : List Z3) := any (List.range 48) fun j => branchF s (j+1)
-def sentence (s : List Z3) : Formula := (paired s).output
+@[no_expose] def sentence (s : List Z3) : Formula := (paired s).output
 
 private def oldV (x : V) : Vec := fun j => (x j).original
 
@@ -346,7 +349,9 @@ private theorem old_pair (s : List Z3) : (paired s).original = Search.sentence s
     | cons t ts ih => exact congrArg (Formula.conj t.original) ih
   simp only [paired,Search.sentence,branchF,Search.branch,oldAny,oldAll,oldBinds,oa,List.map_cons,
     List.map_nil,id_eq,old_cover,old_pack,old_lattice,old_action,allShifts_values,oldAll,old_conj,old_fixed,
-    rigidTest,frobenius,detTest,le,equal,number,literal,disj,both,pow_two]
+    Search.frobenius,detTest,le,equal,number,literal,disj,both,pow_two]
+  unfold rigidTest
+  simp only [both, pow_two]
 
 theorem bounds (s : List Z3) : (sentence s).maxVar ≤ 596 ∧
     (sentence s).degree ≤ 3 ∧ (sentence s).depth ≤ 597 := by
@@ -357,23 +362,5 @@ theorem bounds (s : List Z3) : (sentence s).maxVar ≤ 596 ∧
 theorem correct (s : List Z3) (v : ℕ → ℝ) :
     (sentence s).TrueAt v ↔ (Search.sentence s).TrueAt v := by
   simpa only [sentence,← old_pair s] using (paired s).truth v
-
-/-- Recognition from the closed-expression template. Its writer has no
-centroid normalization step. Raw integer fields are repeated as literals. -/
-theorem recognition_of_symbolic_writer (decision : BoundedRealDecision)
-    (writer : PolynomialWriter VoxelTape.records (fun s => FieldTape.treeTape (sentence s))) :
-    PolynomialIsohedralRecognition := by
-  have serial : PolynomialWriter (fun f : BoundedFormula => FieldTape.treeTape f.val)
-      (fun f : BoundedFormula => formulaCode f.val) := by
-    obtain ⟨m,C,k,h⟩ := FieldTape.formula_writer
-    exact ⟨m,C,k,fun f => h f.val⟩
-  have d₁ := binaryPolytime_precompose (fun f : BoundedFormula => FieldTape.treeTape f.val)
-    (fun f : BoundedFormula => formulaCode f.val) id _ serial decision
-  have d₂ := binaryPolytime_precompose VoxelTape.records (fun f : BoundedFormula => FieldTape.treeTape f.val)
-    (fun s => ⟨sentence s,bounds s⟩) _ writer d₁
-  obtain ⟨m,C,k,h⟩ := binaryPolytime_precompose voxelsCode VoxelTape.records id _ VoxelTape.records_writer d₂
-  refine ⟨m,C,k,fun P s hs hc => ?_⟩
-  obtain ⟨b,time,ans⟩ := h s
-  exact ⟨b,time,ans.trans ((correct s _).trans (sentence_iff_isohedral P s hs hc))⟩
 
 end IsohedralPolycube.SymbolicCompiler

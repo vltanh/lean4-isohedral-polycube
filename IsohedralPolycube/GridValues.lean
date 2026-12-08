@@ -1,9 +1,11 @@
 module
-public import IsohedralPolycube.SourceValues
+
+public import IsohedralPolycube.PositionValues
 public import IsohedralPolycube.PhysicalSentence
+
 @[expose] public section
 namespace IsohedralPolycube.GridValues
-open ObservedFields FieldValues PositionValues PhysicalSource PhysicalTerms TemplateProgram TemplateSyntax BlockLoops
+open ObservedFields PositionValues PhysicalSource PhysicalTerms TemplateProgram TemplateSyntax BlockLoops
 open Search PhysicalSentence
 
 abbrev Label := ℤ × Bool
@@ -13,7 +15,9 @@ def label {A} (read : A → Cell) (sel : A → Bool) (w : List A) : Label :=
 
 theorem label_map {A B} (f : A → B) (r : B → Cell) (sel : B → Bool) (w : List A) :
     label (r ∘ f) (sel ∘ f) w = label r sel (w.map f) := by
-  simp [label,index_map,List.any_map,Function.comp_def]
+  unfold label
+  rw [index_map]
+  simp [List.any_map, Function.comp_def]
 
 def indexed {A B} (f : ℕ → A → B) (k : ℕ) : List A → List B
   | [] => []
@@ -37,8 +41,13 @@ def radius (xs : List Cell) := (xs.filter leftMark).length
 theorem label_mark (l : List Cell) (a : Cell) (r : List Cell) :
     label Prod.fst Prod.snd (mark l a r)=
     (((l.filter shift).length : ℤ) - radius (l++a::r),zeroMark a) := by
-  simp [label,indexValue,prior_mark,radius,mark,List.filter_append,List.any_append,List.any_map,
-    List.filter_map,Function.comp_def]
+  have none (w : List Cell) : (w.any fun _ => false) = false :=
+    List.any_eq_false.mpr (by simp)
+  unfold label indexValue radius
+  rw [prior_mark]
+  simp [mark, List.filter_append, List.filter_cons, List.any_append, List.any_map,
+    List.filter_map, Function.comp_def, none]
+  split <;> simp_all
 
 theorem indexed_labels (w : List Cell) :
     (positions (picked shift) w).map (label Prod.fst Prod.snd) =
@@ -50,7 +59,8 @@ theorem indexed_labels (w : List Cell) :
     | nil => rfl
     | cons a r ih =>
       have e : (l++[a])++r=w := by simpa [List.append_assoc] using eq
-      cases h : shift a <;> simp [selections,h,label_mark,eq,ih _ e,List.filter_append,indexed]
+      rw [selections, ih (l ++ [a]) e]
+      cases h : shift a <;> simp [h, label_mark, eq, List.filter_append, indexed]
   change (((rowsFrom [] w).filter _).map _)=_
   rw [selections_eq]
   exact walk [] w (by simp)
@@ -62,12 +72,22 @@ theorem strips (s : List Z3) :
   have ms (xs : List Z3) : (marks xs).length=200000*xs.length := by
     induction xs with
     | nil => rfl
-    | cons a xs ih => simp [marks,List.flatMap_cons] at ih ⊢; omega
+    | cons a xs ih =>
+      change (List.replicate 200000 () ++ marks xs).length = 200000 * (xs.length + 1)
+      simp only [List.length_append, List.length_replicate, ih]
+      omega
   have c (xs : List Unit) (t : Cell) : xs.map (fun _ => t)=List.replicate xs.length t := by simp
   have d (xs : List TemplateInput.Token) :
       (xs.map Cell.data).filter shift=[] ∧ (xs.map Cell.data).filter leftMark=[] := by
     simp [List.filter_eq_nil_iff,List.mem_map,shift,leftMark]
-  simp [cells,radius,strip,List.filter_append,c,ms,d,shift,leftMark]
+  have sn (n : ℕ) : (List.replicate n Cell.negative).filter shift = List.replicate n Cell.negative :=
+    List.filter_replicate_of_pos rfl
+  have sp (n : ℕ) : (List.replicate n Cell.positive).filter shift = List.replicate n Cell.positive :=
+    List.filter_replicate_of_pos rfl
+  have ln (n : ℕ) :
+      (List.replicate n Cell.negative).filter leftMark = List.replicate n Cell.negative :=
+    List.filter_replicate_of_pos rfl
+  simp [cells, radius, strip, List.filter_append, List.filter_cons, c, ms, d, sn, sp, ln, shift, leftMark]
 
 theorem strip_labels (m : ℕ) :
     indexed (fun k c => ((k : ℤ)-m,zeroMark c)) 0 (strip m)=(boundedIntegers m).map labelOf := by
@@ -92,7 +112,11 @@ theorem item_values {A} (read : A → Cell) {w : List A} {s : List Z3} (h : w.ma
     (items read w).map (axisLabel read)=(boundedIntegers (200000*s.length)).map labelOf := by
   have eq := congrArg (List.map (label Prod.fst Prod.snd)) (positions_map read shift w)
   rw [h,indexed_labels,(strips s).1,(strips s).2,strip_labels] at eq
-  simpa only [items,axisLabel,List.map_map,← label_map (flagMap read) Prod.fst Prod.snd] using eq
+  rw [List.map_map] at eq
+  have mapped : label Prod.fst Prod.snd ∘ List.map (flagMap read) = axisLabel read :=
+    funext fun ws => (label_map (flagMap read) Prod.fst Prod.snd ws).symm
+  rw [mapped] at eq
+  exact eq
 
 abbrev Labels := Axis → Label
 
@@ -108,7 +132,7 @@ theorem member_base {A} (r : A → Cell) {w : List A} {u} (hu : u∈items r w) :
 
 theorem grid_base {A} (r : A → Cell) {w : List A} {z} (hz : z∈grid r w) : z.map forget=w := by
   obtain ⟨u,hu,v,hv,hz⟩ : ∃ u ∈ items r w, ∃ v ∈ items (r ∘ Prod.fst) u, z∈items ((r ∘ Prod.fst) ∘ Prod.fst) v := by
-    simpa only [grid,List.mem_flatMap,items] using hz
+    simpa only [grid, List.mem_flatMap, items, Function.comp_def] using hz
   have a := member_base r hu
   have b := member_base (r ∘ Prod.fst) hv
   have c := member_base ((r ∘ Prod.fst) ∘ Prod.fst) hz
@@ -143,7 +167,7 @@ theorem grid_labels {A} (r : A → Cell) {w : List A} {s : List Z3} (good : w.ma
   have flat_image {X Y Z : Type} (xs : List X) (f : X→Y) (ys : List Y)
       (eq : xs.map f=ys) (g : Y→List Z) :
       xs.flatMap (fun x => g (f x))=ys.flatMap g := by
-    subst ys; simp [List.flatMap_map,Function.comp_def]
+    subst ys; simp [List.flatMap_map]
   have second {u} (hu : u∈items r w) :
       ((items r1 u).flatMap (items r2)).map (tripleLabel r)=
       vals.flatMap fun b => vals.map fun c => ![axisLabel r u,b,c] := by
@@ -151,7 +175,8 @@ theorem grid_labels {A} (r : A → Cell) {w : List A} {s : List Z3} (good : w.ma
     calc
       _ = (items r1 u).flatMap (fun v => vals.map fun c => ![axisLabel r u,axisLabel r1 v,c]) :=
         List.flatMap_congr fun v hv => third hu hv
-      _ = _ := flat_image (items r1 u) (axisLabel r1) vals (item_values r1 (bx hu)) _
+      _ = _ := flat_image (items r1 u) (axisLabel r1) vals (item_values r1 (bx hu))
+        (fun b => vals.map fun c => ![axisLabel r u, b, c])
   have tup (a b c : ℤ) : canon (![a,b,c] : Z3) = ![labelOf a,labelOf b,labelOf c] := by
     funext j; fin_cases j <;> rfl
   change ((items r w).flatMap (fun u => (items r1 u).flatMap (items r2))).map (tripleLabel r)=_
@@ -160,17 +185,19 @@ theorem grid_labels {A} (r : A → Cell) {w : List A} {s : List Z3} (good : w.ma
     _ = (items r w).flatMap (fun u => vals.flatMap fun b => vals.map fun c => ![axisLabel r u,b,c]) :=
       List.flatMap_congr fun u hu => second hu
     _ = vals.flatMap (fun a => vals.flatMap fun b => vals.map fun c => ![a,b,c]) :=
-      flat_image (items r w) (axisLabel r) vals a _
+      flat_image (items r w) (axisLabel r) vals a
+        (fun a => vals.flatMap fun b => vals.map fun c => ![a, b, c])
     _ = _ := by simp [vals,shifts,List.map_flatMap,List.flatMap_map,List.map_map,Function.comp_def,tup]
 
 theorem grid_values {A} (r : A → Cell) {w : List A} {s : List Z3} (good : w.map r=cells s) :
     (grid r w).map (gridValue r) = shifts (200000*s.length) := by
   have eq := congrArg (List.map (fun (f : Labels) (j : Axis) => (f j).1)) (grid_labels r good)
-  simpa [gridValue,canon,labelOf,List.map_map,Function.comp_def] using eq
+  change List.map (fun t j => (tripleLabel r t j).1) (grid r w) = _
+  simpa [canon, labelOf, List.map_map, Function.comp_def] using eq
 
 theorem zero_iff {A} (r : A → Cell) {w : List A} {s : List Z3} (good : w.map r=cells s)
     {t} (ht : t∈grid r w) : (allZero r).apply t=true ↔ gridValue r t=0 := by
-  have mem := List.mem_map_of_mem (tripleLabel r) ht
+  have mem := List.mem_map_of_mem (f := tripleLabel r) ht
   rw [grid_labels r good] at mem
   obtain ⟨z,hz,eq⟩ := List.mem_map.mp mem
   have each (j : Axis) : (tripleLabel r t j).2=decide (gridValue r t j=0) := by

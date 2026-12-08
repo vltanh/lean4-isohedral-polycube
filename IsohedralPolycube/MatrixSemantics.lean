@@ -91,7 +91,7 @@ private theorem identity_sem (v : ℕ → ℝ) (A : Mat) :
     have hij := h i j
     by_cases e : i=j <;> simpa [coefficients,Formula.TrueAt,Term.val,Matrix.one_apply,e] using hij
   · intro h i j
-    have hij := congrFun (congrFun h i) j
+    have hij := congrArg (fun M : Matrix Axis Axis ℝ => M i j) h
     by_cases e : i=j <;> simpa [coefficients,Formula.TrueAt,Term.val,Matrix.one_apply,e] using hij
 
 /-- Base normalization fixes the first orientation and translation to identity and zero. -/

@@ -56,7 +56,7 @@ theorem action_of_images {q : ℕ} (F : Frame q) (P : Polycube)
   classical
   choose a ha using lin
   choose σ z hz using images
-  have baseRep : F.rep (shape P.cells) F.base = shape P.cells := by simp [Frame.rep,F.base_move]
+  have baseRep := F.rep_base (shape P.cells)
   have base (i : Fin q) : (σ i F.base,z i F.base) = (i,(0 : Z3)) := by
     have htile : F.tile (shape P.cells) (i,0) = F.rep (shape P.cells) i := by simp [Frame.tile]
     have eqtiles : F.tile (shape P.cells) (σ i F.base,z i F.base) = F.tile (shape P.cells) (i,0) := by
@@ -65,7 +65,7 @@ theorem action_of_images {q : ℕ} (F : Frame q) (P : Polycube)
     by_contra h
     have hd := pack _ _ h
     rw [eqtiles, htile] at hd
-    have hnon := (has_interior P).image (F.move i)
+    have hnon := (has_interior P).image (F.move i).toHomeomorph
     rw [(F.move i).toHomeomorph.image_interior] at hnon
     obtain ⟨x,hx⟩ := hnon
     exact Set.disjoint_left.mp hd hx hx

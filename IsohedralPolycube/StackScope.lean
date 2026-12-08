@@ -48,8 +48,9 @@ theorem Scope.run (u : Scope R A S B) {p : Cmd R A} {s n t} (h : Exec p s n t) (
     Exec (u.lift p) (u.install s o) n (u.install t o) := by
   induction h with
   | skip => exact .skip _
-  | edit e s => simpa only [Scope.lift,u.read_ok,u.write_ok] using
-      Exec.edit (fun h => u.write (e (u.read h))) (u.install s o)
+  | edit e s =>
+    simpa only [Scope.lift, u.read_ok, u.write_ok] using
+      (Exec.edit (fun h => u.write (e (u.read h))) (u.install s o))
   | seq _ _ a b => exact .seq a b
   | whenTrue eq _ ih => exact .whenTrue (by simpa only [Function.comp_apply,u.read_ok] using eq) ih
   | whenFalse eq _ ih => exact .whenFalse (by simpa only [Function.comp_apply,u.read_ok] using eq) ih

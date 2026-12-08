@@ -91,7 +91,7 @@ theorem almost_translation_beyond (G : Subgroup Rigid)
     rw [← dist_eq_norm]
     calc
       _ ≤ dist (g 0) (a 0) + dist (a 0) ((n:ℝ) • u) := dist_triangle _ _ _
-      _ ≤ C := by rw [shift,dist_comm (a 0)]; exact add_le_add_left (hp n) _
+      _ ≤ C := by rw [shift, dist_comm (a 0)]; exact add_le_add_right (hp n) _
   have lower : (n:ℝ) - ‖g 0‖ ≤ C := by
     have e := norm_sub_norm_le ((n:ℝ) • u) (g 0)
     rw [norm_smul,Real.norm_eq_abs,abs_of_nonneg (Nat.cast_nonneg _),hu,mul_one,norm_sub_rev] at e

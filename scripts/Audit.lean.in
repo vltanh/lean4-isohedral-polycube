@@ -1,0 +1,23 @@
+open Lean Elab Command
+
+namespace IsohedralPolycube.Audit
+
+meta def permitted : List Name := [``propext, ``Classical.choice, ``Quot.sound]
+
+elab "#audit_isohedral" : command => do
+  let env ← getEnv
+  for moduleName in env.header.moduleNames, data in env.header.moduleData do
+    if (`IsohedralPolycube).isPrefixOf moduleName || moduleName == `Palomar.Solution then
+      for declaration in data.constNames do
+        let axioms ← liftCoreM <| collectAxioms declaration
+        let extra := axioms.filter (fun a => !permitted.contains a)
+        unless extra.isEmpty do
+          logError m!"{declaration} depends on {extra}"
+  for theoremName in [``IsohedralPolycubeChallenge.voxelsCode_injective,
+      ``IsohedralPolycubeChallenge.polynomial_isohedral_recognition] do
+    let axioms ← liftCoreM <| collectAxioms theoremName
+    logInfo m!"{theoremName}: {axioms}"
+
+end IsohedralPolycube.Audit
+
+#audit_isohedral

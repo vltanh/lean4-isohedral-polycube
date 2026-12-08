@@ -2,6 +2,7 @@ module
 
 public import IsohedralPolycube.BoundedMachine
 public import IsohedralPolycube.GroundDecider
+public import IsohedralPolycube.PhysicalCorrectness
 
 @[expose] public section
 namespace IsohedralPolycube

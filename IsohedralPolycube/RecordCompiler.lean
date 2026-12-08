@@ -1,4 +1,5 @@
 module
+public import IsohedralPolycube.EncodedSize
 
 public import IsohedralPolycube.CoefficientTable
 public import IsohedralPolycube.CarryTape
@@ -37,7 +38,8 @@ def readInt : Reader ℤ
 
 private theorem readInt_prefix (z : ℤ) (suffix : Word) :
     readInt (signed z ++ suffix) = some (z,suffix) := by
-  cases z <;> simp [signed,readInt,readNat_prefix]
+  cases z <;> simp [signed, readInt, readNat_prefix]
+  omega
 
 def triple {A : Type} (code : A → Word) (r : Axis → A) : Word :=
   code (r 0) ++ code (r 1) ++ code (r 2)
@@ -102,7 +104,8 @@ def readTable := counted (readTriple readField)
 
 theorem readTable_prefix (t : Table) (suffix : Word) :
     readTable (tableWord t ++ suffix) = some (t,suffix) := by
-  have row (r : Row) : rowWord r = triple field r := by
+  have row : rowWord = triple field := by
+    funext r
     simp [rowWord,triple,field,Search.axes,List.flatMap_cons,List.append_assoc]
   simp [readTable,counted,tableWord,List.append_assoc,row,readNat_prefix,
     readMany_prefix _ _ (readTriple_prefix field readField readField_prefix)]

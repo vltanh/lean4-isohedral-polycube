@@ -1,6 +1,6 @@
 module
 
-public import IsohedralPolycube.Recognition
+public import IsohedralPolycube.FormulaCode
 public import IsohedralPolycube.FormulaSize
 
 @[expose] public section
@@ -14,12 +14,12 @@ def coordinateDigits (s : List Z3) : ℕ :=
 
 private theorem natCode_length (n : ℕ) : (natCode n).length = 1 + 2*(bits n).length := by
   simp [natCode]
-  <;> omega
+  omega
 
 private theorem intCode_length (z : ℤ) :
     (intCode z).length = 2 + 2*(bits z.natAbs).length := by
-  simp [intCode,natCode_length]
-  <;> omega
+  simp [intCode, natCode_length]
+  omega
 
 /-- Exact length of the self-delimiting input code: two bits per coordinate
 before its doubled magnitude length, plus the code for the number of cells. -/
@@ -53,6 +53,6 @@ theorem sentence_atoms_le_input_bits (s : List Z3) :
   have hn : s.length ≤ (voxelsCode s).length := by omega
   apply (Search.sentence_atom_bounds s).2.trans
   unfold Search.atomBudget
-  gcongr <;> exact hn
+  gcongr
 
 end IsohedralPolycube

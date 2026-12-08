@@ -11,7 +11,7 @@ noncomputable section
 namespace IsohedralPolycube.Search
 
 /-- Evaluate the entries of a symbolic matrix at a real assignment. -/
-def coefficients (v : ℕ → ℝ) (a : Mat) : Axis → Axis → ℝ :=
+def coefficients (v : ℕ → ℝ) (a : Mat) : Matrix Axis Axis ℝ :=
   fun i j => (a i j).val v
 
 /-- Apply a real three-by-three matrix to a Euclidean vector by its three row sums. -/
@@ -225,8 +225,11 @@ private theorem pack_spec {q : ℕ} {F : Frame q} {v : ℕ → ℝ} (C : FrameCo
       exact ⟨(tile_spec (representation_at C x) s hs i 0 true (testPoint q)).2 (by rwa [point_at]),
         (tile_spec (representation_at C x) s hs j z true (testPoint q)).2 (by rwa [point_at])⟩
     · intro h x hx
-      exact h (by simpa only [point_at] using (tile_spec (representation_at C x) s hs i 0 true (testPoint q)).1 hx.1)
-        (by simpa only [point_at] using (tile_spec (representation_at C x) s hs j z true (testPoint q)).1 hx.2)
+      exact h
+        (by simpa only [point_at, voxelSet, Bool.true_eq, if_true] using
+          (tile_spec (representation_at C x) s hs i 0 true (testPoint q)).1 hx.1)
+        (by simpa only [point_at, voxelSet, Bool.true_eq, if_true] using
+          (tile_spec (representation_at C x) s hs j z true (testPoint q)).1 hx.2)
   unfold packTest
   simp only [allF_spec]
   constructor
@@ -298,7 +301,8 @@ private theorem perm_list {q : ℕ} (σ : Equiv.Perm (Fin q)) :
     have hj : j.val < q := by simpa [p] using j.isLt
     have h' : (σ ⟨i.val,hi⟩).val = (σ ⟨j.val,hj⟩).val := by
       simpa only [p, List.getElem_ofFn] using h
-    exact congrArg Fin.val (σ.injective (Fin.ext h'))
+    have eq := σ.injective (Fin.ext h')
+    exact congrArg (fun k : Fin q => k.val) eq
   apply List.mem_permutations.mpr
   apply (List.perm_ext_iff_of_nodup hd (List.nodup_range)).mpr
   intro n
@@ -325,7 +329,7 @@ theorem actionTest_iff_images {q : ℕ} (F : Frame q) (v : ℕ → ℝ)
   · intro h i
     obtain ⟨p,hp,hr⟩ := h i.val (List.mem_range.mpr i.isLt)
     have hperm := List.mem_permutations.mp hp
-    have hlen : p.length = q := hperm.length_eq.trans (List.length_range q)
+    have hlen : p.length = q := hperm.length_eq.trans List.length_range
     let f : Fin q → Fin q := fun j => ⟨p[j.val]?.getD 0, by
       have hlt : j.val < p.length := hlen.symm ▸ j.isLt
       rw [List.getElem?_eq_getElem hlt]
@@ -351,8 +355,11 @@ theorem actionTest_iff_images {q : ℕ} (F : Frame q) (v : ℕ → ℝ)
     refine ⟨_, perm_list σ, ?_⟩
     intro j hj
     let jj : Fin q := ⟨j,List.mem_range.mp hj⟩
+    have hj' : j < (List.ofFn (fun a => (σ a).val)).length := by
+      rw [List.length_ofFn]
+      exact List.mem_range.mp hj
     have he : (List.ofFn (fun a => (σ a).val))[j]?.getD 0 = (σ jj).val := by
-      rw [List.getElem?_eq_getElem (by simpa using jj.isLt), Option.getD_some, List.getElem_ofFn]
+      rw [List.getElem?_eq_getElem hj', Option.getD_some, List.getElem_ofFn]
     obtain ⟨z,hz,ht⟩ := hσ jj
     simp only [he, if_pos (σ jj).isLt, anyF_spec]
     exact ⟨z,hz,(images_iff coords s hs ii jj (σ jj) z).2 ht⟩

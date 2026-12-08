@@ -13,19 +13,19 @@ theorem bits_length_le_iff (n k : ℕ) : (bits n).length ≤ k ↔ n < 2^k := by
   | zero =>
     by_cases hn : n = 0
     · simp [bits,hn]
-    · rw [bits, dif_neg hn]
-      simp [hn] <;> omega
+    · rw [bits, dite_eq_right hn]
+      simp [hn]
   | succ k ih =>
     by_cases hn : n = 0
     · simp [bits,hn]
-    · rw [bits, dif_neg hn, List.length_cons, Nat.succ_le_succ_iff, ih, pow_succ]
+    · rw [bits, dite_eq_right hn, List.length_cons, Nat.succ_le_succ_iff, ih, pow_succ]
       omega
 
 theorem termCode_const_length (c : ℚ) : (termCode (.const c)).length =
     5 + 2*(bits c.num.natAbs).length + 2*(bits c.den).length := by
   simp [termCode,natCode,intCode] <;> omega
 
-private theorem digit_bound (s : List Z3) (z : Z3) (hz : z ∈ s) (j : Axis) :
+theorem coordinate_digit_bound (s : List Z3) (z : Z3) (hz : z ∈ s) (j : Axis) :
     (bits (z j).natAbs).length ≤ coordinateDigits s := by
   induction s with
   | nil => simp at hz
@@ -34,11 +34,18 @@ private theorem digit_bound (s : List Z3) (z : Z3) (hz : z ∈ s) (j : Axis) :
     change _ ≤ ((bits (a 0).natAbs).length + (bits (a 1).natAbs).length +
       (bits (a 2).natAbs).length) + coordinateDigits s
     rcases hz with rfl | hs
-    · fin_cases j <;> omega
+    · fin_cases j
+      · change (bits (z 0).natAbs).length ≤ _
+        omega
+      · change (bits (z 1).natAbs).length ≤ _
+        omega
+      · change (bits (z 2).natAbs).length ≤ _
+        omega
     · have := ih hs; omega
 
 private theorem sum_natAbs_le (s : List Z3) (j : Axis) (M : ℕ)
-    (h : ∀ a ∈ s, (a j).natAbs ≤ M) : (s.map (fun a => a j)).sum.natAbs ≤ s.length*M := by
+    (h : ∀ a ∈ s, (a j).natAbs ≤ M) :
+    (s.map (fun a : Z3 => a j)).sum.natAbs ≤ s.length*M := by
   induction s with
   | nil => simp
   | cons a s ih =>
@@ -49,13 +56,12 @@ private theorem sum_natAbs_le (s : List Z3) (j : Axis) (M : ℕ)
 
 private theorem normalized_size (n : ℤ) (d : ℕ) (hd : d ≠ 0) :
     (mkRat n d).num.natAbs ≤ n.natAbs ∧ (mkRat n d).den ≤ d := by
-  cases h : mkRat n d with
-  | mk' a b hb red =>
-    obtain ⟨m,hm,hn,he⟩ := Rat.mkRat_num_den hd h
-    have pos : 0 < m := Nat.pos_of_ne_zero hm
-    change a.natAbs ≤ n.natAbs ∧ b ≤ d
-    rw [hn, he, Int.natAbs_mul, Int.natAbs_natCast]
-    exact ⟨Nat.le_mul_of_pos_right _ pos, Nat.le_mul_of_pos_right _ pos⟩
+  obtain ⟨m, hm, hn, he⟩ := Rat.mkRat_num_den hd (show mkRat n d = _ by rfl)
+  have hnum := Nat.le_mul_of_pos_right (mkRat n d).num.natAbs (Nat.pos_of_ne_zero hm)
+  have hden := Nat.le_mul_of_pos_right (mkRat n d).den (Nat.pos_of_ne_zero hm)
+  have h₁ : ((mkRat n d).num * (m : ℤ)).natAbs = n.natAbs := congrArg Int.natAbs hn.symm
+  rw [Int.natAbs_mul, Int.natAbs_natCast] at h₁
+  exact ⟨hnum.trans_eq h₁, hden.trans_eq he.symm⟩
 
 private theorem centered_repr (s : List Z3) (z : Z3) (j : Axis) (hs : s.length ≠ 0) :
     Search.centroidCoordinate s j - (z j : ℚ) =
@@ -83,7 +89,7 @@ theorem centered_coefficient_width (s : List Z3) (z : Z3) (hz : z ∈ s) (j : Ax
   have n : s.length < M := (bits_length_le_iff _ _).1 (by dsimp [L]; omega)
   have coord (a : Z3) (ha : a ∈ s) : (a j).natAbs < M := by
     apply (bits_length_le_iff _ _).1
-    have := digit_bound s a ha j
+    have := coordinate_digit_bound s a ha j
     dsimp [L]
     omega
   let N : ℤ := (s.map (fun a => a j)).sum - z j*(s.length : ℤ)

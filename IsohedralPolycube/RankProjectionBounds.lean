@@ -24,9 +24,16 @@ theorem formula_bits_pos (f : Formula) : 0<(formulaCode f).length := by
   have ncode (n : ℕ) : 0<(natCode n).length := by simp [natCode]
   cases f <;> simp only [formulaCode,List.length_append] <;> first | exact ncode _ | have := ncode 1; have := ncode 2; have := ncode 3; have := ncode 4; have := ncode 5; have := ncode 6; omega
 
+private theorem bot_bits : (formulaCode .bot).length = 1 := by
+  simp [formulaCode, natCode, bits]
+
+private theorem zero_bits : (termCode (.const 0)).length ≤ 32 := by
+  norm_num [termCode, intCode, natCode, bits]
+
 private theorem sub_bits (a b : Term) :
     (termCode (sub a b)).length≤(termCode a).length+(termCode b).length+32 := by
-  have c : (termCode (.const (-1))).length≤24 := by decide
+  have c : (termCode (.const (-1))).length ≤ 24 := by
+    norm_num [termCode, intCode, natCode, bits]
   change (termCode (.add a (.mul (.const (-1)) b))).length≤_
   simp only [termCode,List.length_append,List.length_cons,List.length_nil] at *; omega
 
@@ -46,9 +53,9 @@ theorem plug_bits (ρ : ℕ → Term) (M : ℕ) (hm : 1≤M)
   induction f with
   | bot => exact Nat.le_mul_of_pos_left _ hm
   | ex i f _ =>
-    have bot : (formulaCode .bot).length=1 := by decide
     change (formulaCode .bot).length≤_
-    rw [bot]; exact Nat.mul_pos hm (formula_bits_pos _)
+    rw [bot_bits]
+    exact Nat.mul_pos hm (formula_bits_pos (.ex i f))
   | eq a b | le a b =>
     have a' := termPlug_bits ρ M hm hρ a
     have b' := termPlug_bits ρ M hm hρ b
@@ -89,15 +96,15 @@ private theorem int_bits (d i j : ℕ) (hj : j≤d) (t : Term) :
   apply termPlug_bits _ _ (by have := ge_cap d; omega)
   intro k
   by_cases eq : k=i
-  · rw [if_pos eq]
+  · rw [ite_eq_left eq]
     have b := Finset.le_sup (f := fun x : Fin (d+1) => (termCode (.const (x.val:ℚ))).length)
       (Finset.mem_univ (⟨j,by omega⟩ : Fin (d+1)))
     exact (b.trans (by unfold cap; omega)).trans (Nat.le_mul_of_pos_right _ (term_bits_pos _))
-  · rw [if_neg eq]; exact Nat.le_mul_of_pos_left _ (by have := ge_cap d; omega)
+  · rw [ite_eq_right eq]; exact Nat.le_mul_of_pos_left _ (by have := ge_cap d; omega)
 
 private theorem int_degree (i j : ℕ) (t : Term) : (atInteger i j t).degree≤t.degree := by
-  simpa only [one_mul] using termPlug_degree (fun k => if k=i then Term.const (j:ℚ) else .var k) 1
-    (by intro k; split_ifs <;> decide) t
+  simpa only [atInteger, one_mul] using termPlug_degree (fun k => if k=i then Term.const (j:ℚ) else .var k) 1
+    (by intro k; split_ifs <;> simp [Term.degree]) t
 
 private theorem term_mem_bits {t} (f : Formula) (h : t∈terms f) : (termCode t).length≤(formulaCode f).length+32 := by
   induction f with
@@ -122,14 +129,19 @@ private theorem terms_count (f : Formula) : (terms f).length≤(formulaCode f).l
 private theorem slot_bounds (d i : ℕ) (p q r : Term) (N : ℕ) (n : 1≤N)
     (bud : ∀ t∈[p,q,r], (termCode t).length≤N ∧ t.degree≤d) (k : ℕ) :
     (termCode (slot d i p q r k)).length≤cap d*N ∧ (slot d i p q r k).degree≤d := by
-  have z : (termCode (.const 0)).length≤32 := by decide
   have cz := ge_cap d
   have fixed := Nat.le_mul_of_pos_right (cap d) n
   have forTerm (t : Term) (h : t∈[p,q,r]) : ∀ j≤d, (termCode (atInteger i j t)).length≤cap d*N ∧ (atInteger i j t).degree≤d :=
     fun j hj => ⟨(int_bits d i j hj t).trans (Nat.mul_le_mul_left _ (bud t h).1),(int_degree _ _ _).trans (bud t h).2⟩
   unfold slot
-  split_ifs <;> first | exact ⟨z.trans (cz.trans fixed),Nat.zero_le _⟩ |
-    exact forTerm _ (by simp) _ (Nat.le_of_lt_succ (Nat.mod_lt _ (by omega)))
+  dsimp only
+  have hj : (k - 2) % (d + 1) ≤ d := Nat.le_of_lt_succ (Nat.mod_lt _ (Nat.succ_pos _))
+  split_ifs
+  · exact ⟨zero_bits.trans (cz.trans fixed), Nat.zero_le _⟩
+  · exact forTerm p (by simp) _ hj
+  · exact forTerm q (by simp) _ hj
+  · exact forTerm r (by simp) _ hj
+  · exact ⟨zero_bits.trans (cz.trans fixed), Nat.zero_le _⟩
 
 private theorem atom_bounds {d i : ℕ} (s : Site d) (eq : Bool) (t : Term) (N : ℕ) (n : 1≤N)
     (bud : ∀ z∈[s.p,s.q,t], (termCode z).length≤N ∧ z.degree≤d) :
@@ -153,8 +165,11 @@ private theorem per_site {d i : ℕ} (s : Site d) (f : Formula) (N : ℕ) (n : 1
     (atSite s i f).degree≤nextDegree d ∧ (atSite s i f).depth=0 := by
   have m : 1≤cap d^2*N := Nat.mul_pos (pow_pos (by have := ge_cap d; omega) _) n
   induction f with
-  | bot | ex =>
-    exact ⟨by change (formulaCode .bot).length≤_; rw [show (formulaCode .bot).length=1 by decide]; exact Nat.mul_pos m (formula_bits_pos _),
+  | bot =>
+    exact ⟨Nat.le_mul_of_pos_left _ m, Nat.zero_le _, rfl⟩
+  | ex j f _ =>
+    exact ⟨by change (formulaCode .bot).length ≤ _; rw [bot_bits]
+              exact Nat.mul_pos m (formula_bits_pos (.ex j f)),
       Nat.zero_le _,rfl⟩
   | eq a b | le a b =>
     have both (flag : Bool) := atom_bounds (i:=i) s flag (sub a b) N n bud
@@ -183,8 +198,7 @@ theorem project_bounds (d i : ℕ) (f : Formula) (df : f.degree≤d) :
   let B := cap d^2*N*L
   have source (t : Term) (h : t=.const 0 ∨ t∈terms f) : (termCode t).length≤N ∧ t.degree≤d := by
     rcases h with rfl|h
-    · have k : (termCode (.const 0)).length≤32 := by decide
-      exact ⟨by dsimp [N]; omega,Nat.zero_le _⟩
+    · exact ⟨zero_bits.trans (by dsimp [N]; omega), Nat.zero_le _⟩
     · exact ⟨term_mem_bits f h,(degree_mem f h).trans df⟩
   have H (s) (hs : s∈sites d f) := per_site (i:=i) s f N (by dsimp [N]; omega) (by
     intro t ht
@@ -200,26 +214,37 @@ theorem project_bounds (d i : ℕ) (f : Formula) (df : f.degree≤d) :
     induction xs with
     | nil =>
       change (formulaCode Formula.bot).length≤0*(B+16)+1 ∧ _
-      exact ⟨by rw [Nat.zero_mul,Nat.zero_add]; decide,Nat.zero_le _,rfl⟩
+      exact ⟨by rw [Nat.zero_mul, Nat.zero_add, bot_bits], Nat.zero_le _, rfl⟩
     | cons s xs ih =>
       obtain ⟨a,b,c⟩ := H s (mem s (by simp))
       obtain ⟨l,h,w⟩ := ih (fun t ht => mem t (by simp [ht]))
-      have tag : (natCode 5).length≤16 := by decide
-      exact ⟨by change (natCode 5 ++ formulaCode (atSite s i f) ++ _).length≤_; simp only [List.length_append,List.length_cons,Nat.succ_mul]; change _≤B at a; omega,
-        max_le b h,by change max _ _=0; rw [c,w]; rfl⟩
+      have tag : (natCode 5).length ≤ 16 := by norm_num [natCode, bits]
+      refine ⟨?_, max_le b h, ?_⟩
+      · change (natCode 5 ++ formulaCode (atSite s i f) ++
+          formulaCode (anyF xs (fun t => atSite t i f))).length ≤ _
+        simp only [List.length_append, List.length_cons, Nat.succ_mul]
+        change _ ≤ B at a
+        omega
+      · change max (atSite s i f).depth (anyF xs (fun t => atSite t i f)).depth = 0
+        rw [c, w]
+        rfl
   obtain ⟨bit,deg,depth⟩ := fold _ (fun _ h => h)
   refine ⟨bit.trans ?_,deg,depth⟩
   have size : (sites d f).length≤5*(L+1)^2*(d+1)^2 := by
     rw [sites_length]; gcongr; exact terms_count f
+  have cpos : 0 < cap d := lt_of_lt_of_le (by decide : 0 < 32) (ge_cap d)
   have single : B+16≤40*(cap d)^2*(L+1)^2 := by
-    dsimp [B,N]
-    have pos : 1≤(cap d)^2 := pow_pos (by have := ge_cap d; omega) _
-    nlinarith [Nat.mul_le_mul_left ((L+1)^2) pos]
+    have small : (L + 32) * L + 16 ≤ 40 * (L + 1) ^ 2 := by nlinarith
+    calc
+      B + 16 ≤ cap d ^ 2 * ((L + 32) * L + 16) := by
+        dsimp only [B, N]
+        nlinarith only [Nat.le_mul_of_pos_left 16 (pow_pos cpos 2)]
+      _ ≤ cap d ^ 2 * (40 * (L + 1) ^ 2) := Nat.mul_le_mul_left _ small
+      _ = _ := by ring
   calc
     _ ≤ (5*(L+1)^2*(d+1)^2)*(40*(cap d)^2*(L+1)^2)+1 := by gcongr
     _ ≤ (256*(d+1)^2*(cap d)^2)*(L+1)^4 := by
-      have cpos : 0<cap d := by have := ge_cap d; omega
-      have pos : 1≤(d+1)^2*(cap d)^2*(L+1)^4 := by positivity
+      have pos : 0 < (d + 1) ^ 2 * (cap d) ^ 2 * (L + 1) ^ 4 := by positivity
       nlinarith only [pos]
 
 end IsohedralPolycube.Search.Projection.RootTemplates

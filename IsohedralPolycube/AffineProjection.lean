@@ -1,6 +1,6 @@
 module
 
-public import IsohedralPolycube.Bounds
+public import IsohedralPolycube.Sentence
 
 @[expose] public section
 
@@ -61,7 +61,8 @@ private theorem factor (a : Aff) (i : ℕ) (p v : ℕ → ℝ) (x : ℝ)
     a.value p (Function.update v i x) = (a.slope i).val p * (x - (root i a).value p v) := by
   rw [a.split]
   simp only [root, Fraction.value, Aff.value, Term.val, Rat.cast_neg, Rat.cast_one]
-  field_simp [h] <;> ring
+  field_simp [h]
+  ring
 
 inductive Matrix where
   | bot
@@ -103,9 +104,10 @@ theorem Matrix.substitute_correct (f : Matrix) (i : ℕ) (s : Fraction)
     have clear : s.den.val p * ((a.slope i).val p * s.value p v + (a.drop i).value p v) =
         s.den.val p * (a.drop i).value p v + (a.slope i).val p * s.num.value p v := by
       unfold Fraction.value
-      field_simp [pos.ne'] <;> ring
+      field_simp [pos.ne']
+      ring
     rw [← clear]
-    exact (mul_nonpos_iff_of_pos_left pos)
+    simpa only [mul_zero] using (mul_le_mul_iff_right₀ (b := _) (c := 0) pos)
   | neg a ha => exact not_congr ha
   | conj a b ha hb => exact and_congr ha hb
   | disj a b ha hb => exact or_congr ha hb
@@ -142,14 +144,15 @@ private theorem shift_value (a : Fraction) (k : ℚ) (p v : ℕ → ℝ) (ha : a
     (shift a k).value p v = a.value p v + k := by
   have hn := ne_of_gt ha
   simp only [shift, Fraction.value, Aff.value, Term.val]
-  field_simp [hn] <;> ring
+  field_simp [hn]
 
 private theorem mid_value (a b : Fraction) (p v : ℕ → ℝ) (ha : a.Live p) (hb : b.Live p) :
     (mid a b).value p v = (a.value p v + b.value p v) / 2 := by
   have hn := ne_of_gt ha
   have hm := ne_of_gt hb
   simp only [mid, Fraction.value, Aff.value, Term.val]
-  norm_num1 <;> field_simp [hn,hm] <;> ring
+  norm_num1
+  field_simp [hn, hm]
 
 def samples (rs : List Fraction) : List Fraction :=
   ((([origin] ++ rs) ++ rs.map (fun a => shift a (-1))) ++ rs.map (fun a => shift a 1)) ++

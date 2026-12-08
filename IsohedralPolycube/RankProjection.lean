@@ -5,7 +5,10 @@ public import IsohedralPolycube.RootTemplates
 @[expose] public section
 noncomputable section
 namespace IsohedralPolycube.Search.Projection.RootTemplates
-open Polynomial
+open Polynomial Parametric
+
+private theorem val_sub (a b : Term) (v : Env) : (sub a b).val v = a.val v - b.val v := by
+  simp [sub, Term.val, sub_eq_add_neg]
 
 def terms : Formula → List Term
   | .bot => []
@@ -28,7 +31,7 @@ def plug (ρ : ℕ → Term) : Formula → Formula
   | .disj f g => .disj (plug ρ f) (plug ρ g)
 
 theorem val_plug (ρ : ℕ → Term) (v : ℕ → ℝ) (a : Term) :
-    (termPlug ρ a).val v=a.val (fun k => (ρ k).val v) := by induction a <;> simp [termPlug,Term.val,*]
+    (termPlug ρ a).val v=a.val (fun k => (ρ k).val v) := by induction a <;> simp [termPlug,Term.val, *]
 
 theorem plug_true (ρ : ℕ → Term) (v : ℕ → ℝ) (f : Formula) (hf : f.depth=0) :
     (plug ρ f).TrueAt v ↔ f.TrueAt (fun k => (ρ k).val v) := by
@@ -41,7 +44,7 @@ theorem plug_true (ρ : ℕ → Term) (v : ℕ → ℝ) (f : Formula) (hf : f.de
     first | exact and_congr (ha (by omega)) (hb (by omega)) | exact or_congr (ha (by omega)) (hb (by omega))
   | ex _ _ _ => simp [Formula.depth] at hf
 
-theorem plug_free (ρ : ℕ → Term) (f : Formula) : (plug ρ f).depth=0 := by induction f <;> simp [plug,Formula.depth,*]
+theorem plug_free (ρ : ℕ → Term) (f : Formula) : (plug ρ f).depth=0 := by induction f <;> simp [plug,Formula.depth, *]
 
 def atInteger (i j : ℕ) (t : Term) := termPlug (fun k => if k=i then .const (j:ℚ) else .var k) t
 
@@ -61,7 +64,9 @@ private theorem fiber_degree (t : Term) (i : ℕ) (v : ℕ → ℝ) : (fiberTerm
 
 def template (d a b : ℕ) (m : Mode) (eq : Bool) := Classical.choose (fixed_template d a b m eq)
 
-private theorem template_spec (d a b : ℕ) (m : Mode) (eq : Bool) :=
+private theorem template_spec (d a b : ℕ) (m : Mode) (eq : Bool) :
+    (template d a b m eq).depth = 0 ∧ ∀ v : Env, (template d a b m eq).TrueAt v ↔
+      AtomHolds eq ((model d 2 v).eval (m.point (selected (model d 0 v) a) (selected (model d 1 v) b))) :=
   Classical.choose_spec (fixed_template d a b m eq)
 
 structure Site (d : ℕ) where
@@ -82,7 +87,11 @@ private theorem recover (d i : ℕ) (p q r : Term) (l : ℕ) (t : Term)
     (which : (l=0 ∧ t=p) ∨ (l=1 ∧ t=q) ∨ (l=2 ∧ t=r)) (deg : t.degree≤d) (v : ℕ → ℝ) :
     model d l (fun k => (slot d i p q r k).val v)=fiberTerm i v t := by
   apply Eq.symm
-  apply Lagrange.eq_interpolate_of_eval_eq _ (fun u _ v _ eq => by exact_mod_cast eq)
+  unfold model
+  apply Lagrange.eq_interpolate_of_eval_eq _
+  · intro a _ b _ hab
+    change (a : ℝ) = (b : ℝ) at hab
+    exact_mod_cast hab
   · simp only [Finset.card_range]
     exact (degree_le_natDegree.trans_lt (by exact_mod_cast (Nat.lt_succ_of_le ((fiber_degree t i v).trans deg))))
   · intro j hj
@@ -90,7 +99,7 @@ private theorem recover (d i : ℕ) (p q r : Term) (l : ℕ) (t : Term)
     have nm : (2+l*(d+1)+j)-2=l*(d+1)+j := by omega
     have dv : (l*(d+1)+j)/(d+1)=l := by rw [Nat.add_comm,Nat.add_mul_div_right _ _ (by omega),Nat.div_eq_of_lt jlt,zero_add]
     have md : (l*(d+1)+j)%(d+1)=j := by rw [Nat.add_comm,Nat.add_mul_mod_self_right,Nat.mod_eq_of_lt jlt]
-    simp only [slot,if_neg (show ¬2+l*(d+1)+j<2 by omega),nm,dv,md]
+    simp only [slot, ite_eq_right (show ¬2+l*(d+1)+j<2 by omega), nm, dv, md]
     rcases which with ⟨rfl,rfl⟩|⟨rfl,rfl⟩|⟨rfl,rfl⟩ <;> simp [atInteger_val]
 
 def Site.value (s : Site d) (i : ℕ) (v : ℕ → ℝ) :=
@@ -106,7 +115,8 @@ private theorem atom_spec (s : Site d) (i : ℕ) (v : ℕ → ℝ) (eq : Bool) (
   rw [atomAt,plug_true _ _ _ h.1,h.2,
     recover _ _ _ _ _ 0 s.p (Or.inl ⟨rfl,rfl⟩) hp,
     recover _ _ _ _ _ 1 s.q (Or.inr (Or.inl ⟨rfl,rfl⟩)) hq,
-    recover _ _ _ _ _ 2 t (Or.inr (Or.inr ⟨rfl,rfl⟩)) hr,eval_fiber] <;> rfl
+    recover _ _ _ _ _ 2 t (Or.inr (Or.inr ⟨rfl,rfl⟩)) hr,eval_fiber]
+  rfl
 
 def atSite (s : Site d) (i : ℕ) : Formula → Formula
   | .bot | .ex _ _ => .bot
@@ -121,13 +131,14 @@ theorem atSite_spec (s : Site d) (i : ℕ) (v : ℕ → ℝ) (f : Formula) (hf :
     (atSite s i f).TrueAt v ↔ f.TrueAt (Function.update v i (s.value i v)) := by
   induction f with
   | bot => rfl
-  | eq a b | le a b =>
-    have small : (sub a b).degree≤d := by simpa [sub,Term.degree,Formula.degree] using df
-    first
-    | simpa [atSite,Formula.TrueAt,AtomHolds,sub,Term.val,sub_eq_add_neg] using
-        (atom_spec s i v true (sub a b) hp hq small)
-    | simpa [atSite,Formula.TrueAt,AtomHolds,sub,Term.val,sub_eq_add_neg] using
-        (atom_spec s i v false (sub a b) hp hq small)
+  | eq a b =>
+    have small : (sub a b).degree ≤ d := by simpa [sub, Term.degree, Formula.degree] using df
+    simpa [atSite, Formula.TrueAt, AtomHolds, val_sub, sub_eq_zero] using
+      (atom_spec s i v true (sub a b) hp hq small)
+  | le a b =>
+    have small : (sub a b).degree ≤ d := by simpa [sub, Term.degree, Formula.degree] using df
+    simpa [atSite, Formula.TrueAt, AtomHolds, val_sub] using
+      (atom_spec s i v false (sub a b) hp hq small)
   | neg _ ih => exact not_congr (ih hf df)
   | conj a b ha hb | disj a b ha hb =>
     change max a.depth b.depth=0 at hf
@@ -160,14 +171,23 @@ theorem sites_length (d : ℕ) (f : Formula) :
   ring
 
 private theorem tag_mem {d : ℕ} {f : Formula} {t : Term} (a : Fin (d+1)) :
-    (t,a)∈tags d f ↔ t=.const 0 ∨ t∈terms f := by simp [tags]
+    (t,a)∈tags d f ↔ t=.const 0 ∨ t∈terms f := by simp [tags, eq_comm]
 
 theorem site_mem {d : ℕ} (f : Formula) (s : Site d) :
     s∈sites d f ↔ (s.p=.const 0 ∨ s.p∈terms f) ∧ (s.q=.const 0 ∨ s.q∈terms f) := by
   cases s with
   | mk m p q a b =>
     have hm : m∈modes := by cases m <;> simp [modes]
-    simp [sites,List.mem_flatMap,tag_mem,hm,Prod.exists]
+    constructor
+    · intro h
+      obtain ⟨m', _, h⟩ := List.mem_flatMap.mp h
+      obtain ⟨⟨p', a'⟩, hp, h⟩ := List.mem_flatMap.mp h
+      obtain ⟨⟨q', b'⟩, hq, e⟩ := List.mem_map.mp h
+      cases e
+      exact ⟨(tag_mem _).mp hp, (tag_mem _).mp hq⟩
+    · rintro ⟨hp, hq⟩
+      exact List.mem_flatMap.mpr ⟨m, hm, List.mem_flatMap.mpr
+        ⟨(p, a), (tag_mem a).mpr hp, List.mem_map.mpr ⟨(q, b), (tag_mem b).mpr hq, rfl⟩⟩⟩
 
 theorem degree_mem {t : Term} (f : Formula) (h : t∈terms f) : t.degree≤f.degree := by
   induction f with
@@ -184,7 +204,7 @@ private theorem root_label (i : ℕ) (v : ℕ → ℝ) (f : Formula) (x : ℝ) (
   induction f with
   | bot => simp [fiberRoots] at h
   | eq a b | le a b =>
-    exact ⟨sub a b,by simp [terms],by simpa [sub,fiberTerm,sub_eq_add_neg] using h⟩
+    exact ⟨sub a b, by simp [terms], by simpa [sub, fiberTerm, fiberRoots, sub_eq_add_neg] using h⟩
   | neg _ ih | ex _ _ ih => exact ih h
   | conj a b ha hb | disj a b ha hb =>
     rcases Finset.mem_union.mp h with h|h
@@ -221,13 +241,13 @@ theorem project_correct (d i : ℕ) (f : Formula) (hf : f.depth=0) (df : f.degre
   rw [project,anyF_spec]
   have small (t : Term) (ht : t=.const 0 ∨ t∈terms f) : t.degree≤d := by
     rcases ht with rfl|h; exact Nat.zero_le _; exact (degree_mem f h).trans df
-  have at (s : Site d) (hs : s∈sites d f) :=
+  have atSample (s : Site d) (hs : s∈sites d f) :=
     atSite_spec s i v f hf df (small _ ((site_mem f s).mp hs).1) (small _ ((site_mem f s).mp hs).2)
   constructor
-  · rintro ⟨s,hs,ok⟩; exact ⟨_,(at s hs).mp ok⟩
+  · rintro ⟨s,hs,ok⟩; exact ⟨_,(atSample s hs).mp ok⟩
   · intro exist
     obtain ⟨x,hx,truth⟩ := (fiber_samples_iff f hf i v).mp exist
     obtain ⟨s,hs,eq⟩ := represents_samples d i f df v x hx
-    exact ⟨s,hs,(at s hs).mpr (eq ▸ truth)⟩
+    exact ⟨s,hs,(atSample s hs).mpr (eq ▸ truth)⟩
 
 end IsohedralPolycube.Search.Projection.RootTemplates

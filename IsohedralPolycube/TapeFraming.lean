@@ -11,12 +11,24 @@ theorem PolynomialWriter.pull {A B : Type} {f g : A → Word}
   obtain ⟨m,C,d,h⟩ := h
   exact ⟨m,C,d,fun b => h (u b)⟩
 
+namespace BlockLoops
+
+/-- A separate boundary token permits empty blocks and repeated symbols. -/
+def frame {A : Type} (xs : List A) : List (Option A) := none :: xs.map some
+
+def frames {A : Type} (xs : List (List A)) : List (Option A) := xs.flatMap frame
+
+end BlockLoops
+
 namespace TapeFraming
 
 open TwoWay
 
 private inductive Mode where | left | place | back | done
-  deriving Fintype
+  deriving DecidableEq
+
+private instance : Fintype Mode :=
+  ⟨{.left, .place, .back, .done}, by intro state; cases state <;> simp⟩
 
 private def rule (b : Bool) : Rule Mode
   | .left,x => some (.place,x,false)

@@ -14,10 +14,11 @@ private abbrev RMat := Matrix Axis Axis ℝ
 def unit (j : Axis) : V := EuclideanSpace.single j (1 : ℝ)
 private abbrev stdBasis := (EuclideanSpace.basisFun Axis ℝ).toBasis
 
-def entries (L : V →ₗ[ℝ] V) : RMat := fun i j => (L (unit j)) i
+def entries (L : V →ₗ[ℝ] V) : Matrix Axis Axis ℝ := fun i j => (L (unit j)) i
 
 theorem entries_toMatrix (L : V →ₗ[ℝ] V) :
-    entries L = LinearMap.toMatrix stdBasis stdBasis L := by
+    entries L = LinearMap.toMatrix (EuclideanSpace.basisFun Axis ℝ).toBasis
+      (EuclideanSpace.basisFun Axis ℝ).toBasis L := by
   ext i j
   simp only [entries, LinearMap.toMatrix_apply, stdBasis, OrthonormalBasis.coe_toBasis,
     OrthonormalBasis.coe_toBasis_repr_apply, EuclideanSpace.basisFun_repr,
@@ -45,15 +46,17 @@ theorem entries_act (L : V →ₗ[ℝ] V) (x : V) :
 private theorem entries_inverse (L : V ≃ₗ[ℝ] V) :
     entries L.symm.toLinearMap * entries L.toLinearMap = 1 := by
   rw [entries_toMatrix, entries_toMatrix, ← LinearMap.toMatrix_comp]
-  have h : L.symm.toLinearMap.comp L.toLinearMap = LinearMap.id := by ext x; simp
+  have h : L.symm.toLinearMap.comp L.toLinearMap = LinearMap.id := by
+    apply LinearMap.ext
+    intro x
+    exact L.symm_apply_apply x
   rw [h, LinearMap.toMatrix_id]
 
 private theorem entries_transpose (U : V ≃ₗᵢ[ℝ] V) :
     (entries U.toLinearEquiv.toLinearMap).transpose = entries U.symm.toLinearEquiv.toLinearMap := by
   ext i j
   have coord (v : V) (k : Axis) : inner ℝ (unit k) v = v k := by
-    simpa only [unit, EuclideanSpace.basisFun_apply] using
-      (show inner ℝ ((EuclideanSpace.basisFun Axis ℝ) k) v = v k by simp)
+    simp [unit, EuclideanSpace.inner_single_left]
   change (U (unit i)) j = (U.symm (unit j)) i
   calc
     _ = inner ℝ (unit j) (U (unit i)) := (coord _ _).symm
@@ -111,13 +114,16 @@ private theorem write_blocks {q : ℕ} (B E : RMat) (R : Fin q → RMat) (t : Fi
   let v (j : ℕ) := if h : ∃ a : Slot q, a.addr = j then data (Classical.choose h) else 0
   have at_slot (a : Slot q) : v a.addr = data a := by
     have h : ∃ b : Slot q, b.addr = a.addr := ⟨a,rfl⟩
-    rw [v, dif_pos h, addr_injective (Classical.choose_spec h)]
+    dsimp only [v]
+    rw [dif_pos h, addr_injective (Classical.choose_spec h)]
   refine ⟨v, ?_, ?_, ?_, ?_, ?_⟩
   · intro j h
     apply dif_neg
     rintro ⟨a,rfl⟩
     exact (not_lt_of_ge h) (addr_below a)
-  · funext i j; exact at_slot (.basis i j)
+  · funext i j
+    simpa only [coefficients, basisVars, matAt, Term.val, Slot.addr, data, Nat.zero_add]
+      using at_slot (.basis i j)
   · funext i j; exact at_slot (.inverse i j)
   · intro k; funext i j; exact at_slot (.rotation k i j)
   · intro k; ext i; exact at_slot (.offset k i)
@@ -177,7 +183,8 @@ theorem matrixEncoding : MatrixEncoding := by
     intro x
     change (g 0).toRealLinearIsometryEquiv x = x
     rw [IsometryEquiv.toRealLinearIsometryEquiv_apply, g0]
-    simp
+    change x - 0 = x
+    exact sub_zero x
   refine ⟨e,v,tail,?_,?_⟩
   · refine ⟨(eqId_numeric _ _ _).2 ?_, ?_, (detTest_numeric _ _).2 ?_,
       (baseTest_numeric _).2 ?_, (allF_spec _ _ _).2 ?_, (latticeTest_numeric _ _ _).2 ?_⟩
@@ -193,7 +200,7 @@ theorem matrixEncoding : MatrixEncoding := by
         exact C.basis_frobenius
       · apply (frobenius_numeric _ _ _).2
         rw [inv]
-        simpa [entries_column] using C.inverse_frobenius
+        simpa [entries_column, unit] using C.inverse_frobenius
     · rw [basis, entries_det]
       push_cast
       rw [length]
@@ -206,9 +213,10 @@ theorem matrixEncoding : MatrixEncoding := by
         linarith
     · constructor
       · have ht := offs (0 : Fin C.q)
-        simpa [g0] using ht
+        rw [g0] at ht
+        exact ht
       · have he := rots (0 : Fin C.q)
-        simpa [l0, entries_toMatrix, LinearMap.toMatrix_id] using he
+        rwa [l0, entries_toMatrix, LinearMap.toMatrix_id] at he
     · intro j hj
       let i : Fin C.q := ⟨j,List.mem_range.mp hj⟩
       apply (rigidTest_numeric _ _ _).2

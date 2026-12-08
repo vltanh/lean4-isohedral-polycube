@@ -7,13 +7,13 @@ public import Mathlib.RepresentationTheory.Character
 noncomputable section
 
 namespace IsohedralPolycube
-open scoped Matrix
+open scoped Matrix TensorProduct
 open Matrix
 
 private abbrev M3 := Matrix (Fin 3) (Fin 3) ℝ
 
 /-- An orthogonal matrix attains trace three only at the identity. -/
-theorem orth_trace (A : M3) (h : A.transpose*A = 1) :
+theorem orth_trace (A : Matrix (Fin 3) (Fin 3) ℝ) (h : A.transpose * A = 1) :
     A.trace ≤ 3 ∧ (A.trace = 3 → A = 1) := by
   have col (j : Fin 3) : (A 0 j)^2 + (A 1 j)^2 + (A 2 j)^2 = 1 := by
     have e := congrArg (fun X : M3 => X j j) h
@@ -22,13 +22,25 @@ theorem orth_trace (A : M3) (h : A.transpose*A = 1) :
   have cap (i j : Fin 3) : A i j ≤ 1 := by
     by_contra! bad
     have big : 1 < (A i j)^2 := by nlinarith [mul_pos (sub_pos.mpr bad) (show 0 < A i j+1 by linarith)]
-    fin_cases i <;> nlinarith [col j, sq_nonneg (A 0 j), sq_nonneg (A 1 j), sq_nonneg (A 2 j)]
+    fin_cases i
+    · change 1 < (A 0 j)^2 at big
+      nlinarith only [col j, big, sq_nonneg (A 1 j), sq_nonneg (A 2 j)]
+    · change 1 < (A 1 j)^2 at big
+      nlinarith only [col j, big, sq_nonneg (A 0 j), sq_nonneg (A 2 j)]
+    · change 1 < (A 2 j)^2 at big
+      nlinarith only [col j, big, sq_nonneg (A 0 j), sq_nonneg (A 1 j)]
   simp only [Matrix.trace_fin_three]
   constructor
   · linarith [cap 0 0,cap 1 1,cap 2 2]
   · intro eqTrace
     have diag (i : Fin 3) : A i i = 1 := by
-      fin_cases i <;> linarith [cap 0 0,cap 1 1,cap 2 2]
+      fin_cases i
+      · change A 0 0 = 1
+        linarith only [eqTrace, cap 0 0, cap 1 1, cap 2 2]
+      · change A 1 1 = 1
+        linarith only [eqTrace, cap 0 0, cap 1 1, cap 2 2]
+      · change A 2 2 = 1
+        linarith only [eqTrace, cap 0 0, cap 1 1, cap 2 2]
     have residual (j : Fin 3) : (∑ i, (A i j - (1:M3) i j)^2) = 0 := by
       rw [Fin.sum_univ_three]
       have h₀ := col 0; have h₁ := col 1; have h₂ := col 2
@@ -52,7 +64,8 @@ private theorem second_trace (A : M3) (orth : A.transpose*A = 1) (det : A.det = 
       Fin.sum_univ_three] <;> ring
   simpa only [adj, Matrix.trace_transpose] using expand
 
-theorem special_trace_lower (A : M3) (orth : A.transpose*A = 1) (det : A.det = 1) :
+theorem special_trace_lower (A : Matrix (Fin 3) (Fin 3) ℝ)
+    (orth : A.transpose * A = 1) (det : A.det = 1) :
     -1 ≤ A.trace := by
   have sqorth : (A*A).transpose*(A*A) = 1 := by
     rw [Matrix.transpose_mul]
@@ -97,19 +110,26 @@ theorem rotation_order_dvd_24 {G : Type*} [Group G] [Finite G]
   let χ₂ := Representation.tprod ρ ρ
   let χ₃ := Representation.tprod χ₂ ρ
   let χ₄ := Representation.tprod χ₂ χ₂
+  let E := Fin 3 → ℝ
+  let E₂ := E ⊗[ℝ] E
+  let E₃ := E₂ ⊗[ℝ] E
+  let E₄ := E₂ ⊗[ℝ] E₂
   have c₂ (g : G) : χ₂.character g = (χ g)^2 := by
     simp [χ₂,χ,Representation.char_tensor,pow_two]
-  have c₃ (g : G) : χ₃.character g = (χ g)^3 := by
-    simp only [χ₃, Representation.char_tensor, Pi.mul_apply, c₂]
-    change (χ g)^2*(χ g) = _
+  have c₃ (g : G) : Representation.character (V := E₃) χ₃ g = (χ g)^3 := by
+    change Representation.character (V := (E ⊗[ℝ] E) ⊗[ℝ] E)
+      (Representation.tprod (Representation.tprod ρ ρ) ρ) g = _
+    simp only [Representation.char_tensor, Pi.mul_apply, χ]
     ring
-  have c₄ (g : G) : χ₄.character g = (χ g)^4 := by
-    simp only [χ₄, Representation.char_tensor, Pi.mul_apply, c₂]
+  have c₄ (g : G) : Representation.character (V := E₄) χ₄ g = (χ g)^4 := by
+    change Representation.character (V := (E ⊗[ℝ] E) ⊗[ℝ] (E ⊗[ℝ] E))
+      (Representation.tprod (Representation.tprod ρ ρ) (Representation.tprod ρ ρ)) g = _
+    simp only [Representation.char_tensor, Pi.mul_apply, χ]
     ring
   obtain ⟨a₁,h₁⟩ := character_sum ρ
   obtain ⟨a₂,h₂⟩ := character_sum χ₂
-  obtain ⟨a₃,h₃⟩ := character_sum χ₃
-  obtain ⟨a₄,h₄⟩ := character_sum χ₄
+  obtain ⟨a₃,h₃⟩ := character_sum (E := E₃) χ₃
+  obtain ⟨a₄,h₄⟩ := character_sum (E := E₄) χ₄
   change (∑ g, χ g) = _ at h₁
   simp_rw [c₂] at h₂
   simp_rw [c₃] at h₃
@@ -132,7 +152,7 @@ theorem rotation_order_dvd_24 {G : Type*} [Group G] [Finite G]
       have lo : -1 ≤ t := by exact_mod_cast lower
       have hi : t ≤ 3 := by exact_mod_cast upper
       have ne : t ≠ 3 := by exact_mod_cast neq
-      interval_cases t <;> norm_num [P] at ne ⊢
+      interval_cases t <;> first | contradiction | norm_num [P]
   have total : (∑ g : G, P (χ g)) = 24 := by simp_rw [pointwise] <;> simp
   have expand (g : G) : P (χ g) = (χ g)^4 - 2*(χ g)^3 - (χ g)^2 + 2*χ g := by
     unfold P

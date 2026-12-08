@@ -25,16 +25,17 @@ private theorem boxes_measure (p : V) :
   · rw [closedVoxel,box,(PiLp.volume_preserving_ofLp Axis).measure_preimage
         ((MeasurableSet.pi Set.countable_univ (fun k _ => closed k)).nullMeasurableSet),
       volume_pi,Measure.pi_pi]
-    simp [Real.volume_Icc,length]
+    simp only [Real.volume_Icc, length, ENNReal.ofReal_one, Finset.prod_const_one]
   · rw [openVoxel,box,(PiLp.volume_preserving_ofLp Axis).measure_preimage
         ((MeasurableSet.pi Set.countable_univ (fun k _ => opened k)).nullMeasurableSet),
       volume_pi,Measure.pi_pi]
-    simp [Real.volume_Ioo,length]
+    simp only [Real.volume_Ioo, length, ENNReal.ofReal_one, Finset.prod_const_one]
 
 private theorem voxel_closed (p : V) : IsClosed (closedVoxel p) := by
   have eqn : closedVoxel p = ⋂ k : Axis, {x : V | x k ∈ Icc (p k-1/2) (p k+1/2)} := by
     ext x
-    simp [closedVoxel,box,Set.mem_pi]
+    simp only [closedVoxel, box, Set.mem_preimage, Set.mem_pi, Set.mem_univ,
+      true_implies, Set.mem_iInter, Set.mem_setOf_eq]
   rw [eqn]
   exact isClosed_iInter fun k => isClosed_Icc.preimage (by fun_prop : Continuous (fun x : V => x k))
 
@@ -125,14 +126,17 @@ private theorem rigid_preserves_measure (g : Rigid) : MeasurePreserving g volume
   rw [IsometryEquiv.toRealLinearIsometryEquiv_apply,sub_add_cancel]
 
 private theorem rigid_volume (g : Rigid) (S : Set V) : volume (g '' S) = volume S := by
+  change volume (g.toEquiv '' S) = _
   rw [g.toEquiv.image_eq_preimage_symm]
   exact (rigid_preserves_measure g.symm).measure_preimage_emb g.symm.toHomeomorph.measurableEmbedding S
 
 private theorem interior_rigid_ae (g : Rigid) (s : Finset Z3) :
     interior (g '' shape s) =ᵐ[volume] g '' shape s := by
-  rw [← g.toHomeomorph.image_interior]
+  change interior (g.toHomeomorph '' shape s) =ᵐ[volume] g.toHomeomorph '' shape s
+  rw [← g.toHomeomorph.image_interior, g.toHomeomorph.image_eq_preimage_symm,
+    g.toHomeomorph.image_eq_preimage_symm]
   have h := (rigid_preserves_measure g.symm).quasiMeasurePreserving.ae (interior_shape_ae s)
-  simpa only [g.toEquiv.image_eq_preimage_symm,Set.mem_preimage] using h
+  exact h
 
 private def unitCell : Set V := WithLp.ofLp ⁻¹' (univ.pi (fun _ : Axis => Ico (0 : ℝ) 1))
 

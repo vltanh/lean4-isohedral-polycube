@@ -124,8 +124,8 @@ theorem finite_shape_transporters (P : Polycube) (U : Set V) :
   · obtain ⟨a,ha⟩ := h
     apply (finite_shape_stabilizer P).of_injOn (f := fun g : Rigid => a⁻¹ * g)
     · intro g hg
-      change (a.symm ∘ g) '' shape P.cells = shape P.cells
-      rw [← Set.image_image, show g '' shape P.cells = U from hg,
+      change (fun x => a.symm (g x)) '' shape P.cells = shape P.cells
+      rw [← Set.image_image a.symm g (shape P.cells), show g '' shape P.cells = U from hg,
         ← show a '' shape P.cells = U from ha, Set.image_image]
       simp
     · intro g _ k _ eq

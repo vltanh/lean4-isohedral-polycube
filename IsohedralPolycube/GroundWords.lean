@@ -1,11 +1,10 @@
 module
 
 public import IsohedralPolycube.CarryTape
-public import IsohedralPolycube.NativeSyntax
 
 @[expose] public section
 namespace IsohedralPolycube.GroundWords
-open CarryTape Search
+open CarryTape
 
 /-- Spaces of given width, least significant bit first. -/
 def zero (n : ℕ) : Word := List.replicate n false
@@ -26,14 +25,14 @@ theorem value_bound (w : Word) : value w<2^w.length := by
   | cons b w ih => cases b <;> simp [value,digit,pow_succ] <;> omega
 
 theorem take_exact {k : ℕ} {w : Word} (h : value w<2^k) : value (w.take k)=value w := by
-  by_cases hk : w.length≤k
+  by_cases hk : w.length ≤ k
   · simp [List.take_of_length_le hk]
   · have decomp := value_append (w.take k) (w.drop k)
     rw [List.take_append_drop] at decomp
-    simp only [List.length_take,min_eq_left (by omega : k≤w.length)] at decomp
+    simp only [List.length_take,min_eq_left (by omega : k ≤ w.length)] at decomp
     have drop : value (w.drop k)=0 := by
       by_contra e
-      have bound := Nat.mul_le_mul_left (2^k) (show 1≤value (w.drop k) by omega)
+      have bound := Nat.mul_le_mul_left (2^k) (show 1 ≤ value (w.drop k) by omega)
       omega
     simp [drop] at decomp
     exact decomp.symm
@@ -43,7 +42,7 @@ def pad (n : ℕ) (w : Word) := w ++ zero (n-w.length)
 @[simp] theorem pad_value (n : ℕ) (w : Word) : value (pad n w)=value w := by
   simp [pad,value_append,zero_value]
 
-theorem pad_len (n : ℕ) (w : Word) (h : w.length≤n) : (pad n w).length=n := by
+theorem pad_len (n : ℕ) (w : Word) (h : w.length ≤ n) : (pad n w).length=n := by
   simp [pad,zero]; omega
 
 def cols (x y : Word) := let n := max x.length y.length; (pad n x).zip (pad n y)
@@ -62,7 +61,7 @@ theorem add_value (x y : Word) : value (add x y)=value x+value y := by
       | cons b ys => obtain ⟨l,r⟩ := ih ys (by simpa using h); simp [l,r]
   rw [add,result_correct]
   obtain ⟨l,r⟩ := z _ _ e
-  simpa only [cols,← show n=max x.length y.length from rfl,l,r,pad_value]
+  simp only [cols, ← show n = max x.length y.length from rfl, l, r, pad_value]
 
 theorem add_len (x y : Word) : (add x y).length=max x.length y.length+1 := by
   have l (b : Bool) (w : List Column) : (lowDigits b w).length=w.length := by
@@ -120,7 +119,13 @@ def times (a b : Fraction) : Fraction :=
 
 theorem atom_good (q : ℚ) : (atom q).valid ∧ (atom q).val=q := by
   have hn (z : ℤ) : (literal (decide (z<0)) (bits z.natAbs) (bits q.den)).num=z := by
-    cases z <;> simp [Fraction.num,literal,bits_value,value]
+    cases z with
+    | ofNat n =>
+      simp [Fraction.num, literal, bits_value, value, not_lt.mpr (Int.natCast_nonneg n)]
+    | negSucc n =>
+      simp only [Fraction.num, literal, Int.negSucc_lt_zero, decide_true, ite_true,
+        Int.natAbs_negSucc, value, bits_value]
+      exact (Int.negSucc_eq n).symm
   have den : (atom q).den=bits q.den := by unfold atom literal; split <;> rfl
   refine ⟨by simp [Fraction.valid,den,bits_value,Nat.pos_of_ne_zero q.den_nz],?_⟩
   rw [Fraction.val,den,bits_value,show (atom q).num=q.num from hn _]
@@ -143,7 +148,7 @@ theorem times_good {a b : Fraction} (ha : a.valid) (hb : b.valid) :
   · simp [times,Fraction.val,Fraction.num,add_value,mul_value]; field_simp; ring
 
 theorem widths (a b : Fraction) :
-    (plus a b).width≤a.width+b.width+1 ∧ (times a b).width≤a.width+b.width+1 := by
+    (plus a b).width ≤ a.width+b.width+1 ∧ (times a b).width ≤ a.width+b.width+1 := by
   simp only [Fraction.width,plus,times,add_len,mul_len]
   omega
 
@@ -151,7 +156,8 @@ theorem widths (a b : Fraction) :
 def compare (x y : Word) : Ordering :=
   (cols x y).foldl (fun o p => if p.1=p.2 then o else if p.1 then .gt else .lt) .eq
 
-private def rel (o : Ordering) (x y : ℕ) :=
+/-- The comparison result records the order of the two values. -/
+def rel (o : Ordering) (x y : ℕ) :=
   match o with | .lt => x<y | .eq => x=y | .gt => y<x
 
 theorem compare_rel (x y : Word) : rel (compare x y) (value x) (value y) := by
@@ -186,7 +192,7 @@ def test (eq : Bool) (a b : Fraction) : Bool :=
   if eq then compare l r == .eq else compare l r != .gt
 
 theorem test_spec (eq : Bool) {a b : Fraction} (ha : a.valid) (hb : b.valid) :
-    test eq a b=true ↔ (if eq then a.val=b.val else a.val≤b.val) := by
+    test eq a b=true ↔ (if eq then a.val=b.val else a.val ≤ b.val) := by
   let l := add (mul a.pos b.den) (mul b.neg a.den)
   let r := add (mul b.pos a.den) (mul a.neg b.den)
   have da : (0:ℝ)<value a.den := by exact_mod_cast ha
@@ -203,18 +209,20 @@ theorem test_spec (eq : Bool) {a b : Fraction} (ha : a.valid) (hb : b.valid) :
     · intro h
       have e : (value l : ℝ)=value r := by exact_mod_cast h
       linarith
-  have crossLe : a.val≤b.val ↔ value l≤value r := by
+  have crossLe : a.val ≤ b.val ↔ value l ≤ value r := by
     rw [Fraction.val,Fraction.val,div_le_div_iff₀ da db]
     constructor
     · intro h
-      have e : (value l : ℝ)≤value r := by linarith
+      have e : (value l : ℝ) ≤ value r := by linarith
       exact_mod_cast e
     · intro h
-      have e : (value l : ℝ)≤value r := by exact_mod_cast h
+      have e : (value l : ℝ) ≤ value r := by exact_mod_cast h
       linarith
   change (if eq then compare l r == .eq else compare l r != .gt)=true ↔ _
   have h := compare_rel l r
-  cases eq <;> cases o : compare l r <;> rw [o] at h <;>
-    simp_all [rel,crossLe,crossEq] <;> omega
+  cases eq
+  · cases o : compare l r <;> rw [o] at h <;> simp_all [rel]
+    all_goals omega
+  · cases o : compare l r <;> rw [o] at h <;> simp_all [rel] <;> omega
 
 end IsohedralPolycube.GroundWords

@@ -1,7 +1,6 @@
 module
 
-public import IsohedralPolycube.RankProjection
-public import IsohedralPolycube.TemplateInput
+public import IsohedralPolycube.FormulaCode
 
 @[expose] public section
 namespace IsohedralPolycube.NativeSyntax
@@ -46,19 +45,5 @@ theorem index_eq (k : ℕ) (i : Fin 597) : index k=some i ↔ k=i.val := by
   by_cases h : k<597
   · simp [index,h,Fin.ext_iff]
   · simp [index,h,show k≠i.val by have := i.isLt; omega]
-
-theorem replace_term (i : Fin 597) (j : ℕ) (t : Term) :
-    (term t).flatMap (replace i j) = term (Projection.RootTemplates.atInteger i.val j t) := by
-  induction t with
-  | var k =>
-    by_cases e : k=i.val <;>
-      simp [term,replace,Projection.RootTemplates.atInteger,Projection.RootTemplates.termPlug,
-        e,index_eq,index_same]
-  | const q =>
-    simp [term,replace,Projection.RootTemplates.atInteger,Projection.RootTemplates.termPlug,
-      List.flatMap_map,Function.comp_def]
-  | add a b ha hb | mul a b ha hb =>
-    simp only [term,List.flatMap_cons,List.flatMap_append,ha,hb]
-    simp [replace,Projection.RootTemplates.atInteger,Projection.RootTemplates.termPlug,term]
 
 end IsohedralPolycube.NativeSyntax

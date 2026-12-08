@@ -40,7 +40,7 @@ theorem finite_tiles_meeting_closedBall (P : Polycube) {I : Type*} (g : I → Ri
   have ballin : ball p (1/2) ⊆ interior (shape P.cells) := voxel_ball_subset_interior ha
   have hp : p ∈ shape P.cells := interior_subset (ballin (mem_ball_self (by norm_num)))
   have contains (i : I) : ball (c i) (1/2) ⊆ interior (g i '' shape P.cells) := by
-    change ball (g i p) (1/2) ⊆ interior (g i '' shape P.cells)
+    change ball (g i p) (1/2) ⊆ interior ((g i).toHomeomorph '' shape P.cells)
     rw [← (g i).toHomeomorph.image_interior, ← (g i).image_ball p]
     exact Set.image_mono ballin
   have sep {i j : I} (hne : i ≠ j) : (1/2 : ℝ) ≤ dist (c i) (c j) := by
@@ -90,8 +90,8 @@ def tilingSymmetryGroup {I : Type*} (T : I → Set V) : Subgroup Rigid where
   mul_mem' := by
     rintro g h ⟨σ, hσ⟩ ⟨τ, hτ⟩
     refine ⟨τ.trans σ, fun i => ?_⟩
-    change (g ∘ h) '' T i = T (σ (τ i))
-    rw [← Set.image_image, hτ, hσ]
+    change (fun x => g (h x)) '' T i = T (σ (τ i))
+    rw [← Set.image_image g h (T i), hτ, hσ]
   inv_mem' := by
     rintro g ⟨σ, hσ⟩
     refine ⟨σ.symm, fun i => ?_⟩

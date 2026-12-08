@@ -143,9 +143,12 @@ private theorem banks [Fintype Q] [Fintype R] [Fintype A] [DecidableEq R]
     have no : eval (write p) (.active q h true) (suffixes readHead (fun _ => none) t) =
         eval (write p) (.active q h false) (suffixes readHead (fun _ => none) t) :=
       (ih true).trans (ih false).symm
-    simp only [List.flatMap_cons,block,List.cons_append,suffixes,eval,write,act]
-    rw [cells _ _ _ _ _ _ _ no,ih false]
-    simp [Edit.apply,encode,List.flatMap_append,List.append_assoc]
+    change eval (write p) (.active q h skip) (suffixes readHead (fun _ => none)
+      (Cell.bank r :: ((st r).map (Cell.data r) ++ t))) = _
+    simp only [suffixes, eval, write, act]
+    rw [cells p q h r (st r) t (e r).pop no]
+    simp only [t, ih false]
+    simp [Edit.apply, block, encode, List.flatMap_cons, List.flatMap_append, List.append_assoc]
 
 private theorem dump_cells [Fintype Q] [Fintype R] [Fintype A] [DecidableEq R]
     (p : Table Q R A) (q : Q) (h : Heads R A) (k r : R) (render : A→Word)
@@ -173,10 +176,12 @@ private theorem dump_banks [Fintype Q] [Fintype R] [Fintype A] [DecidableEq R]
   | cons r rs ih =>
     by_cases same : r=k
     · subst r
-      simp [List.flatMap_cons,block,suffixes,eval,write,act,dump_cells p q h k k render act,
-        skip,List.append_assoc]
-    · simp [List.flatMap_cons,block,suffixes,eval,write,act,same,Ne.symm same,
-        dump_cells p q h k r render act,ih,List.append_assoc]
+      simp [List.flatMap_cons, block, suffixes, eval, write, act,
+        dump_cells p q h k k render act, List.append_assoc]
+      exact skip rs
+    · simp [List.flatMap_cons, block, suffixes, eval, write, act, same, Ne.symm same,
+        dump_cells p q h k r render act, List.append_assoc]
+      exact ih
 
 /-- Every stack instruction is a physical binary writer, uniformly across
 arbitrarily long operands. The reverse scan recovers all register heads,

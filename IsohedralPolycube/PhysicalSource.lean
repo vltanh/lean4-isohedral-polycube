@@ -1,6 +1,6 @@
 module
 
-public import IsohedralPolycube.TemplateSyntax
+public import IsohedralPolycube.TemplateInput
 
 @[expose] public section
 
@@ -22,7 +22,10 @@ def cells (s : List Z3) : List Cell :=
     (marks s).map (fun _ => .positive) ++ (TemplateInput.source s).map .data
 
 private inductive Pass where | first | second | third | fourth | done
-  deriving Fintype
+  deriving DecidableEq
+
+private instance : Fintype Pass :=
+  ⟨{.first, .second, .third, .fourth, .done}, by intro p; cases p <;> simp⟩
 
 private def step : Pass → Option Token → Pass × List (Option Cell)
   | .first,none => (.second,[none,some .left,some .right])
@@ -45,16 +48,29 @@ private theorem pass_segment {A B Q} (q : Q) (p : Q → A → Q × List B) (f : 
 
 private theorem count_marks (s : List Z3) : ((TemplateInput.source s).filter (· == .mark)).length =
     (marks s).length := by
+  have noMarks {A : Type} (f : A → Token) (hf : ∀ a, f a ≠ .mark) (xs : List A) :
+      ((xs.map f).filter (· == .mark)) = [] := by
+    induction xs with
+    | nil => rfl
+    | cons a xs ih => simp [hf a, ih]
+  have block : (rowMarks.val.filter (· == .mark)).length = 200000 := by
+    rw [rowMarks_eq, List.filter_replicate_of_pos (by rfl), List.length_replicate]
   have single (z : Z3) : ((voxel z).filter (· == .mark)).length = 200000 := by
     have c (j : Axis) : ((coord j (z j)).filter (· == .mark)) = [] := by
-      simp [coord,List.filter_eq_nil_iff,List.mem_map]
-    simp [voxel,List.filter_append,c]
+      have h := noMarks (Token.digit j) (by simp) (bits (z j).natAbs)
+      simp [coord, h]
+    simp only [voxel, List.cons_append, List.filter_cons, List.filter_append, c,
+      List.append_nil, show (Token.row == Token.mark) = false from rfl,
+      Bool.false_eq_true, ite_false, block]
   have cells (xs : List Z3) : ((xs.flatMap voxel).filter (· == .mark)).length = (marks xs).length := by
     induction xs with
     | nil => rfl
-    | cons z xs ih => simp [List.flatMap_cons,List.filter_append,single,ih,marks]
+    | cons z xs ih =>
+      change ((voxel z ++ xs.flatMap voxel).filter (· == .mark)).length =
+        (List.replicate 200000 () ++ marks xs).length
+      simp only [List.filter_append, List.length_append, single, ih, List.length_replicate]
   have count : (((bits s.length).map Token.countBit).filter (· == .mark)) = [] := by
-    simp [List.filter_eq_nil_iff,List.mem_map]
+    exact noMarks Token.countBit (by simp) (bits s.length)
   simp [TemplateInput.source,List.filter_append,count,cells]
 
 private theorem render (s : List Z3) :
@@ -82,7 +98,7 @@ private theorem render (s : List Z3) :
       (TemplateInput.source s).map (fun t => some (.data t)) ++ mapState step .fourth r := by
     rw [pass_segment .fourth step (fun t => t.toList.map (fun x => some (.data x))) u r (fun a ha => by
       obtain ⟨t,_,rfl⟩ := List.mem_map.mp ha; rfl)]
-    simp [u,List.flatMap_map,Function.comp_def]
+    simp [u, List.flatMap_map, Function.comp_def, ← List.map_eq_flatMap]
   have stop (xs : List (Option Token)) : mapState step .done xs=[] := by
     induction xs with
     | nil => rfl

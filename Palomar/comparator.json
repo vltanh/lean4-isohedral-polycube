@@ -1,0 +1,11 @@
+{
+  "challenge_module": "Palomar.Challenge",
+  "solution_module": "Palomar.Solution",
+  "theorem_names": [
+    "IsohedralPolycubeChallenge.voxelsCode_injective",
+    "IsohedralPolycubeChallenge.polynomial_isohedral_recognition"
+  ],
+  "definition_names": [],
+  "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"],
+  "enable_nanoda": true
+}

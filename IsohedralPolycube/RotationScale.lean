@@ -66,13 +66,14 @@ theorem small_rotation_scale (g : Rigid) (positive : 0 < rigidDeviation g)
   have orth : A.transpose*A = 1 := by
     change (entries Q.toLinearEquiv.toLinearMap).transpose * entries Q.toLinearEquiv.toLinearMap = 1
     simp only [entries_toMatrix]
-    exact Matrix.mem_orthogonalGroup_iff'.mp (Q.toMatrix_mem_unitaryGroup
+    have hu := Matrix.mem_unitaryGroup_iff'.mp (Q.toMatrix_mem_unitaryGroup
       (EuclideanSpace.basisFun Axis ℝ) (EuclideanSpace.basisFun Axis ℝ))
-  have repr (x : V) : matPoint (A-1) x = D x := by
-    have sub : matPoint (A-1) x = matPoint A x - matPoint (1:Mat3) x := by
+    simpa only [Matrix.star_eq_conjTranspose, Matrix.conjTranspose_eq_transpose_of_trivial] using hu
+  have repr (x : V) : matPoint (A - (1 : Mat3)) x = D x := by
+    have sub : matPoint (A - (1 : Mat3)) x = matPoint A x - matPoint (1 : Mat3) x := by
       ext i
       change _ = (matPoint A x) i - (matPoint (1:Mat3) x) i
-      simp [matPoint] <;> ring
+      simp [matPoint, Matrix.sub_apply] <;> ring
     rw [sub,mat_identity,entries_act] <;> rfl
   have upper := (orth_trace A orth).1
   have diag (i : Axis) : 1/2 < A i i := by
@@ -113,7 +114,7 @@ theorem small_rotation_scale (g : Rigid) (positive : 0 < rigidDeviation g)
   have tp : 0 < t := Real.sqrt_pos.2 (by linarith)
   have ts : t^2 = 3-A.trace := Real.sq_sqrt (by linarith)
   have twice (v : V) : ‖D (D v)‖ = t*‖D v‖ := by
-    have h := gram_norm (A-1) _ (rotation_gram A orth det) v
+    have h := gram_norm (A - (1 : Mat3)) _ (rotation_gram A orth det) v
     simp only [repr] at h
     apply (sq_eq_sq₀ (norm_nonneg _) (mul_nonneg tp.le (norm_nonneg _))).mp
     rw [mul_pow,ts,h]

@@ -19,16 +19,18 @@ theorem digit_segment {A} (read : A → Cell) (which : A → Bool) (j : Axis) (s
   induction xs generalizing s with
   | nil => rfl
   | cons a xs ih =>
+    simp only [collect]
+    rw [ih]
     cases h : read a with
     | data t => cases t <;> cases s <;>
-        simp [segment,collect,active,h,row,digit,ih] <;> split <;> simp_all
-    | _ => cases s <;> simp [segment,collect,active,h,row,digit,ih]
+        simp [segment, active, h, row, List.filterMap_cons, digit] <;> split <;> simp_all
+    | _ => cases s <;> simp [segment, active, h, row, List.filterMap_cons, digit]
 
 theorem sign_segment {A} (read : A → Cell) (which : A → Bool) (j : Axis) (xs : List A) :
     (sign read which j).apply xs = (segment read which false xs).any (minusSign j true) := by
   let step := fun (s : Bool×Bool) (a : A) => (active read which s.1 a,s.2 || minusSign j s.1 (read a))
   have aux (q b : Bool) : (xs.foldl step (q,b)).2 =
-      b || (segment read which q xs).any (minusSign j true) := by
+      (b || (segment read which q xs).any (minusSign j true)) := by
     induction xs generalizing q b with
     | nil => cases b <;> rfl
     | cons a xs ih =>
@@ -63,7 +65,7 @@ theorem coordinate_map {A B} (f : A → B) (read : B → Cell) (which : B → Bo
   simp only [coordinate_tree,segment_map]
 
 def body (z : Z3) : List Cell :=
-  ((List.replicate 200000 Token.mark ++ coord 0 (z 0) ++ coord 1 (z 1) ++ coord 2 (z 2))).map .data
+  (rowMarks.val ++ coord 0 (z 0) ++ coord 1 (z 1) ++ coord 2 (z 2)).map .data
 
 def pieces (zs : List Z3) : List Cell := zs.flatMap fun z => Cell.data .row :: body z
 
@@ -76,13 +78,25 @@ theorem cells_split (s : List Z3) : cells s = header s ++ pieces s := by
   have flat (r : List Z3) : (r.flatMap voxel).map Cell.data = pieces r := by
     induction r with
     | nil => rfl
-    | cons z zs ih => simp [pieces,voxel,body,List.flatMap_cons,List.map_append,ih,List.append_assoc] at *
-  simp [cells,source,header,List.map_append,List.map_map,Function.comp_def,flat,List.append_assoc]
+    | cons z zs ih =>
+      change (voxel z ++ zs.flatMap voxel).map Cell.data = (Cell.data .row :: body z) ++ pieces zs
+      rw [List.map_append, ih]
+      simp only [voxel, body, List.map_cons, List.cons_append]
+  simp only [cells, source, header, List.map_append, List.map_map, Function.comp_def,
+    flat, List.map_cons, List.cons_append, List.append_assoc, List.nil_append]
+
+private theorem rowMarks_mem {t : Token} (h : t ∈ rowMarks.val) : t = .mark := by
+  rw [rowMarks_eq] at h
+  exact List.eq_of_mem_replicate h
 
 theorem body_no_rows (z : Z3) : ∀ a ∈ body z, row a=false := by
   intro a ha
-  simp [body,coord,List.mem_append,List.mem_map,List.mem_replicate] at ha
-  grind [row]
+  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp ha
+  simp only [List.mem_append] at ht
+  rcases ht with (((h | h) | h) | h)
+  · rw [rowMarks_mem h]
+    rfl
+  all_goals simp [coord, List.mem_map] at h; grind [row]
 
 theorem header_no_rows (s : List Z3) : ∀ a ∈ header s, row a=false := by
   intro a ha
@@ -122,7 +136,19 @@ theorem one_segment (l : List Cell) (z : Z3) (zs : List Z3) :
 private theorem fields_digit (j k : Axis) (a : ℤ) :
     ((coord k a).map Cell.data).filterMap (digit j true) =
     if k=j then bits a.natAbs else [] := by
-  by_cases eq : k=j <;> simp [coord,digit,List.filterMap_map,List.filterMap_eq_nil_iff,eq,Function.comp_def]
+  have scan (w : Word) :
+      (w.map (fun b => Cell.data (.digit k b))).filterMap (digit j true) =
+        if k = j then w else [] := by
+    by_cases e : k = j
+    · subst k
+      induction w with
+      | nil => simp
+      | cons b w ih => simp [digit, ih]
+    · induction w with
+      | nil => simp [e]
+      | cons b w ih => simp [digit, e, ih]
+  simpa only [coord, List.map_cons, List.map_map, Function.comp_def, List.filterMap_cons,
+    digit] using scan (bits a.natAbs)
 
 private theorem fields_sign (j k : Axis) (a : ℤ) :
     ((coord k a).map Cell.data).any (minusSign j true) = ((k==j) && decide (a<0)) := by
@@ -132,17 +158,29 @@ theorem one_coordinate (l : List Cell) (z : Z3) (zs : List Z3) (j : Axis) :
     (coordinate Prod.fst Prod.snd j).tree (mark l (.data .row) (body z++pieces zs)) =
     signedTerm (decide (z j<0)) (bits (z j).natAbs) := by
   rw [coordinate_tree,one_segment]
-  have bitMark : ((List.replicate 200000 Token.mark).map Cell.data).filterMap (digit j true) = [] := by
-    simp [List.filterMap_eq_nil_iff,List.mem_replicate,digit]
-  have negMark : ((List.replicate 200000 Token.mark).map Cell.data).any (minusSign j true) = false := by
+  have bitMark : (rowMarks.val.map Cell.data).filterMap (digit j true) = [] := by
+    apply List.filterMap_eq_nil_iff.mpr
+    intro a ha
+    obtain ⟨t, ht, rfl⟩ := List.mem_map.mp ha
+    rw [rowMarks_mem ht]
+    rfl
+  have negMark : (rowMarks.val.map Cell.data).any (minusSign j true) = false := by
+    apply List.any_eq_false.mpr
+    intro a ha
+    obtain ⟨t, ht, rfl⟩ := List.mem_map.mp ha
+    rw [rowMarks_mem ht]
     simp [minusSign]
-  fin_cases j <;> simp [body,List.map_append,List.filterMap_append,fields_digit,fields_sign,bitMark,negMark]
+  simp only [body, List.map_append, List.filterMap_append, List.any_append,
+    fields_digit, fields_sign, bitMark, negMark]
+  fin_cases j <;> simp
 
 theorem signed_value (z : ℤ) (v : ℕ → ℝ) :
     (signedTerm (decide (z<0)) (bits z.natAbs)).val v = z := by
   rw [signedTerm]
   cases z with
-  | ofNat n => simp [horner_value,CarryTape.bits_value]
+  | ofNat n =>
+    have h : ¬((n : ℤ) < 0) := not_lt_of_ge (Int.natCast_nonneg n)
+    simp [h, horner_value, CarryTape.bits_value]
   | negSucc n => simp [Term.val,horner_value,CarryTape.bits_value]
 
 theorem coordinate_closed {A} (read : A → Cell) (which : A → Bool) (j : Axis) (xs : List A) :

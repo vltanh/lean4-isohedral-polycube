@@ -1,6 +1,6 @@
 module
 
-public import IsohedralPolycube.EncodedSize
+public import IsohedralPolycube.FormulaCode
 
 @[expose] public section
 
@@ -193,7 +193,7 @@ private theorem push_length (b : Option Bool) (rev : Word) :
 /-- Execute pending jobs. The counter is instrumentation, incremented once
 per expansion and once per output transfer. No output-size calculation is
 needed to start the interpreter. -/
-def run (pending : List Job) (rev : Word) : ℕ × Word :=
+@[no_expose] def run (pending : List Job) (rev : Word) : ℕ × Word :=
   match pending with
   | [] => flush rev []
   | j::tail =>
@@ -258,17 +258,5 @@ theorem serialize_time (f : Formula) : (serialize f).1 ≤ 5*(formulaCode f).len
   have h := formula_bound (storeFormula f)
   rw [stored_formula_word] at h
   simp [serialize,run_spec,clock,word,weight,stored_formula_word] <;> omega
-
-/-- The serializer's executed transition count is polynomial in the original
-voxel input length when its supplied tree is the actual search sentence. -/
-theorem sentence_serializer_time :
-    ∃ C : ℕ, ∀ s : List Z3, (serialize (Search.sentence s)).1 ≤
-      C*((voxelsCode s).length+1)^153 := by
-  obtain ⟨C,h⟩ := sentence_encoding_polynomial
-  refine ⟨5*C, fun s => ?_⟩
-  calc
-    _ ≤ 5*(formulaCode (Search.sentence s)).length := serialize_time _
-    _ ≤ 5*(C*((voxelsCode s).length+1)^153) := Nat.mul_le_mul_left _ (h s)
-    _ = _ := by ring
 
 end IsohedralPolycube.PrefixWriter

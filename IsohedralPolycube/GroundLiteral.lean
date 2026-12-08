@@ -31,10 +31,11 @@ private theorem digits_exec (s : S) (k : ℕ) (w z : Word) :
   | zero => exact .loopFalse rfl
   | succ k ih =>
     have move : Exec digit (env s w (k+1) z) 1 (env s w.tail k (w.head?.toList++z)) := by
-      convert Exec.edit _ (env s w (k+1) z) using 1
+      unfold digit
+      refine Exec.edit_of ?_
       funext r; cases r <;> try rfl
       case word i =>
-        by_cases e : i=0 <;> simp [digit,change,heads,count,env,e,Edit.apply,List.replicate_succ]
+        by_cases e : i = 0 <;> simp [change, count, env, e, Edit.apply, List.replicate_succ]
       all_goals cases w <;> rfl
     have tail := ih w.tail (w.head?.toList++z)
     have pass := Exec.loopTrue (g:=fun h => (h count).isSome) (by
@@ -76,9 +77,10 @@ private theorem field_exec (j : Field) (s : S) (w : Word) (hw : s .payload=bitsO
       (List.replicate k mark) (bitsOf t) (by simp [hw,e,bitsOf,mark])
       (by intro x h; have := List.eq_of_mem_replicate h; simp [this])
       (by rcases stop with rfl|⟨r,rfl⟩ <;> rfl)
+    unfold unary
     convert h using 1
     · simp
-    · funext r; cases r <;> simp_all [a,env,count,set2,set,mark,bitsOf]
+    · funext r; cases r <;> simp_all [a,env,count,set2,StackTransfer.set,mark,bitsOf]
       case word i => by_cases hi : i=0 <;> simp [hi,Function.update]
   let b := env s t.tail k []
   have delim : Exec (pop .payload) a 1 b := by
@@ -87,13 +89,17 @@ private theorem field_exec (j : Field) (s : S) (w : Word) (hw : s .payload=bitsO
     case payload => cases t <;> rfl
   let c := env s (t.tail.drop k) 0 (t.tail.take k).reverse
   have data : Exec digits b (3*k) c := by simpa [b,c] using digits_exec s k t.tail []
-  have rev := entire (show Reg.back≠Reg.field j by decide) id c
+  have rev := entire (show Reg.back ≠ Reg.field j from fun h => by cases h) id c
   have finish : Exec (transfer .back (.field j) (fun _ => true) id) c (3*(t.tail.take k).length)
       (set2 s .payload (.field j) (bitsOf (field 0 w).2) (bitsOf (field 0 w).1++s (.field j))) := by
     convert rev using 1
     · simp [c,env,bitsOf]
-    · funext r; cases r <;> simp_all [set2,set,c,env,bitsOf,hcut,List.map_reverse]
-      case word i => by_cases hi : i=0 <;> simp [hi,count] at *
+    · funext r; cases r <;> simp_all [set2, StackTransfer.set, c, env, bitsOf, List.map_reverse]
+      case word i =>
+        by_cases hi : i = 0
+        · simp_all [hi, count]
+        · simp_all [hi]
+      case field k => cases j <;> cases k <;> simp [env]
   have all := header.seq (delim.seq (data.seq finish))
   refine ⟨_,?_,all⟩
   have len := congrArg List.length e
@@ -110,22 +116,26 @@ private def separators : C := .edit (fun h => fun
 private def strip : C := .loop (fun h => (h .payload).isSome) (pop .payload)
 
 private theorem strip_exec (s : S) (w : List Glyph) (e : s .payload=w) :
-    Exec strip s (3*w.length) (set s .payload []) := by
+    Exec strip s (3*w.length) (StackTransfer.set s .payload []) := by
+  unfold strip
   induction w generalizing s with
   | nil =>
-    simpa [←e] using (Exec.loopFalse (s:=s) (p:=pop Reg.payload)
-      (g:=fun h => (h .payload).isSome) (by simp [heads,e]))
+    have same : StackTransfer.set s .payload [] = s := by rw [← e, set_self]
+    rw [same]
+    exact .loopFalse (by simp [heads, e])
   | cons b w ih =>
-    let t := set s .payload w
+    let t := StackTransfer.set s .payload w
     have first : Exec (pop .payload) s 1 t := by simpa [t,e] using pop_run Reg.payload s
     have tail := ih t (by simp [t])
-    simpa [t,strip,Nat.mul_succ,Nat.add_comm] using
-      (Exec.loopTrue (g:=fun h => (h .payload).isSome) (by simp [heads,e]) first tail)
+    simpa [t, Nat.mul_succ, Nat.add_comm] using
+      (Exec.loopTrue (g := fun h : Heads Reg Glyph => (h Reg.payload).isSome)
+        (by simp [heads, e]) first tail)
 
 private def arm (sign : Bool) : C := .seq separators (.seq (readField (if sign then .neg else .pos))
     (.seq (readField .den) strip))
 
-def read : C := .when (fun h => h .payload==some (.bit true)) (arm true) (arm false)
+@[no_expose] def read : Cmd Reg Glyph :=
+  .when (fun h => h .payload == some (.bit true)) (arm true) (arm false)
 
 private theorem count_head (n : ℕ) : (levels n).head?.isSome=decide (0<n) := by cases n <;> rfl
 
@@ -140,32 +150,32 @@ private theorem arm_exec (s : State) (sign : Bool) (raw : Word)
     | .field k => .sep::pack k s.nums
     | r => store s r
   have first : Exec separators (store s) 1 a := by
-    convert Exec.edit _ (store s) using 1
+    unfold separators
+    refine Exec.edit_of ?_
     funext r; cases r <;> try rfl
-    case count => simp [a,separators,change,heads,store,levels,count_head,Edit.apply]
-    case payload => simp [a,separators,change,store,bitsOf,Edit.apply,←z,List.map_tail]
+    case count => simp [a, change, heads, store, levels, count_head, Edit.apply]
+    case payload => simp [a, change, store, bitsOf, Edit.apply, ← z, List.map_tail]
   let u := field 0 raw
   let v := field 0 u.2
   let b := set2 a .payload (.field j) (bitsOf u.2) (bitsOf u.1++a (.field j))
   obtain ⟨n,nb,h⟩ := field_exec j a raw rfl rfl rfl
   have h' : Exec (readField j) a n b := h
-  obtain ⟨m,mb,h₂⟩ := field_exec .den b u.2 (by simp [b,set2,set]) (by simp [b,a,set2,set,count,store])
-      (by simp [b,a,set2,set,store])
+  obtain ⟨m,mb,h₂⟩ := field_exec .den b u.2 (by simp [b,set2,StackTransfer.set]) (by simp [b,a,set2,StackTransfer.set,count,store])
+      (by simp [b,a,set2,StackTransfer.set,store])
   let c := set2 b .payload (.field .den) (bitsOf v.2) (bitsOf v.1++b (.field .den))
   have h₂' : Exec (readField .den) b m c := h₂
-  have kill := strip_exec c (bitsOf v.2) (by simp [c,set2,set])
+  have kill := strip_exec c (bitsOf v.2) (by simp [c,set2,StackTransfer.set])
   have done := first.seq (h'.seq (h₂'.seq kill))
-  have out : set c .payload []=store ⟨[],literal sign u.1 v.1::s.nums,s.bools⟩ := by
+  have out : StackTransfer.set c .payload []=store ⟨[],literal sign u.1 v.1::s.nums,s.bools⟩ := by
     funext r; cases r <;> try rfl
     case field f => cases f <;> cases sign <;>
-      simp [j,c,b,a,set2,set,store,pack,fieldWord,literal,List.flatMap_cons,List.append_assoc]
-    all_goals simp [c,b,a,set2,set,store]
-  have remain (w : Word) : (field 0 w).2.length≤w.length := by
+      simp [j,c,b,a,set2,StackTransfer.set,store,pack,fieldWord,literal,bitsOf,List.flatMap_cons,List.append_assoc]
+  have remain (w : Word) : (field 0 w).2.length ≤ w.length := by
     obtain ⟨k,t,e,h⟩ := split_prefix w
     have len := congrArg List.length e
     rw [e,cut _ _ h]
     simp; omega
-  have rawBound : raw.length≤s.payload.length := by rw [←z,List.length_tail]; omega
+  have rawBound : raw.length ≤ s.payload.length := by rw [←z,List.length_tail]; omega
   have uBound := remain raw
   have vBound := remain u.2
   refine ⟨_,?_,by simpa only [arm,out] using done⟩
@@ -178,11 +188,15 @@ theorem literal_run (s : State) : ∃ n≤80*(mass s+1),
     Exec read (store s) n (store (step .rat s)) := by
   let sign := s.payload.head?.getD false
   obtain ⟨k,lim,h⟩ := arm_exec s sign s.payload.tail rfl
+  have parsed : literal sign (field 0 s.payload.tail).1 (field 0 (field 0 s.payload.tail).2).1 =
+      readRat s.payload := by
+    cases e : s.payload with
+    | nil => simp only [sign, e, List.head?_nil, Option.getD_none, List.tail_nil, field, readRat]
+    | cons b w => simp only [sign, e, List.head?_cons, Option.getD_some, List.tail_cons, readRat]
   have H : (store ⟨[],literal sign (field 0 s.payload.tail).1
       (field 0 (field 0 s.payload.tail).2).1::s.nums,s.bools⟩)=store (step .rat s) := by
-    cases e : s.payload with
-    | nil => simp [step,readRat,field,sign,e]
-    | cons b w => simp [step,readRat,sign,e]
+    rw [parsed]
+    rfl
   rw [H] at h
   have see : ((heads (store s) .payload)==some (Glyph.bit true))=sign := by
     cases e : s.payload with

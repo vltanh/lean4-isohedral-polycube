@@ -2,6 +2,7 @@ module
 public import IsohedralPolycube.PhysicalSource
 
 @[expose] public section
+noncomputable section
 namespace IsohedralPolycube.ObservedFields
 open TemplateProgram BlockLoops
 
@@ -22,8 +23,9 @@ def flagMap {A B} (f : A → B) (p : A×Bool) := (f p.1,p.2)
 
 /-- Implement a left-to-right DFA with a finite monoid of right-to-left
 continuations. No reversal of the machine tape is required. -/
-def left {A B Q : Type} [Fintype Q] (step : Q → A → Q) (q : Q) (out : Q → B) : Observe A B :=
-  ⟨Q→Q,inferInstance,id,fun a k => fun s => k (step s a),fun k => out (k q)⟩
+def left {A B Q : Type} [Fintype Q] (step : Q → A → Q) (q : Q) (out : Q → B) : Observe A B := by
+  classical
+  exact ⟨Q→Q,inferInstance,id,fun a k => fun s => k (step s a),fun k => out (k q)⟩
 
 theorem left_apply {A B Q : Type} [Fintype Q] (step : Q → A → Q) (q : Q) (out : Q → B)
     (xs : List A) : (left step q out).apply xs = out (xs.foldl step q) := by
@@ -63,8 +65,9 @@ theorem collect_marks {A B Q : Type} [Fintype Q] [Fintype B] (step : Q → A →
   have walk (l r : List A) :
       (rowsFrom l r).filterMap (sampled step get q).apply = collect step get (l.foldl step q) r := by
     induction r generalizing l with
-    | nil => rfl
+    | nil => simp only [rowsFrom, List.filterMap_nil, collect]
     | cons a r ih =>
+      rw [rowsFrom]
       change (mark l a r :: rowsFrom (l++[a]) r).filterMap _ = _
       simp only [List.filterMap_cons,sampled_mark,ih,List.foldl_append,List.foldl_cons,List.foldl_nil,collect]
       cases get (l.foldl step q) a <;> rfl

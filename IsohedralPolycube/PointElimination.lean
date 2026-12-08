@@ -27,10 +27,11 @@ def projectable (d : ℕ) : Formula → Prop
   | .conj f g | .disj f g => projectable d f ∧ projectable d g
   | .ex j f => d ≤ j ∧ projectable d f
 
-private def join (d : ℕ) (p v : ℕ → ℝ) (j : ℕ) := if j < d then p j else v (j-d)
+/-- Extend a frame assignment by the coordinates of a spatial point. -/
+def pointEnvironment (d : ℕ) (p v : ℕ → ℝ) (j : ℕ) := if j < d then p j else v (j-d)
 
 private theorem parameter_val (h : parameter d a) (p v : ℕ → ℝ) :
-    a.val (join d p v) = a.val p := by
+    a.val (pointEnvironment d p v) = a.val p := by
   induction a with
   | const c => rfl
   | var j => exact if_pos h
@@ -44,10 +45,10 @@ def readTerm (d : ℕ) : Term → Aff
   | .mul a b => .scale a (readTerm d b)
 
 private theorem readTerm_correct (h : affine d a) (p v : ℕ → ℝ) :
-    (readTerm d a).value p v = a.val (join d p v) := by
+    (readTerm d a).value p v = a.val (pointEnvironment d p v) := by
   induction a with
   | const c => rfl
-  | var j => by_cases e : j < d <;> simp [readTerm, Aff.value, join, Term.val,e]
+  | var j => by_cases e : j < d <;> simp [readTerm, Aff.value, pointEnvironment, Term.val,e]
   | add a b ha hb => exact congrArg₂ (·+·) (ha h.1) (hb h.2)
   | mul a b _ hb => exact congrArg₂ (·*·) (parameter_val h.1 p v).symm (hb h.2)
 
@@ -67,17 +68,17 @@ def readFormula (d : ℕ) : Formula → Matrix
   | .ex j f => (readFormula d f).elim (j-d)
 
 private theorem update_join (p v : ℕ → ℝ) (hj : d ≤ j) (r : ℝ) :
-    join d p (Function.update v (j-d) r) = Function.update (join d p v) j r := by
+    pointEnvironment d p (Function.update v (j-d) r) = Function.update (pointEnvironment d p v) j r := by
   funext k
   by_cases h : k=j
-  · subst k; simp [join,not_lt.mpr hj]
+  · subst k; simp [pointEnvironment,not_lt.mpr hj]
   · by_cases hk : k < d
-    · simp [join,h,hk,Function.update_of_ne]
+    · simp [pointEnvironment,h,hk,Function.update_of_ne]
     · have ne : k-d ≠ j-d := by omega
-      simp [join,h,hk,ne,Function.update_of_ne]
+      simp [pointEnvironment,h,hk,ne,Function.update_of_ne]
 
 theorem readFormula_correct (h : projectable d f) (p v : ℕ → ℝ) :
-    (readFormula d f).Holds p v ↔ f.TrueAt (join d p v) := by
+    (readFormula d f).Holds p v ↔ f.TrueAt (pointEnvironment d p v) := by
   induction f generalizing v with
   | bot => rfl
   | eq a b =>
@@ -189,7 +190,7 @@ private theorem cell_good (q : ℕ) : projectable (pointStart q) (cellTest (test
   apply all_projectable
   intro k _
   have hx : affine (pointStart q) (act inverseVars (testPoint q) k) :=
-    affine_act inverseParam (fun _ => trivial) k
+    affine_act (A := inverseVars) (x := testPoint q) inverseParam (fun _ => trivial) k
   exact ⟨⟨trivial,hx⟩,trivial,hx⟩
 
 private theorem cover_good (s : List Z3) (q : ℕ) (zs : List Z3) :
@@ -298,10 +299,10 @@ theorem frameBranch_correct (s : List Z3) (q : ℕ) :
     (frameBranch s q).TrueAt (fun _ => 0) ↔ (branch s q).TrueAt (fun _ => 0) := by
   apply bind_prefix _ (fun _ hi => List.mem_range.mp hi) _ (allF (tests s q) id) _ _ (fun _ _ => rfl)
   intro v hv
-  have eqv : join (pointStart q) v (fun _ => 0) = v := by
+  have eqv : pointEnvironment (pointStart q) v (fun _ => 0) = v := by
     funext k; by_cases hk : k < pointStart q
-    · simp [join,hk]
-    · simp [join,hk,hv k (by omega)]
+    · simp [pointEnvironment,hk]
+    · simp [pointEnvironment,hk,hv k (by omega)]
   exact (Matrix.emit_correct _ v).trans ((readFormula_correct (tests_good s q) v _).trans (by rw [eqv]))
 
 /-- The only quantified reals are the frame coordinates. There are at most

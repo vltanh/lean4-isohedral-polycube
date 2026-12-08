@@ -1,7 +1,6 @@
 module
 
 public import IsohedralPolycube.StackClock
-public import IsohedralPolycube.MarkedCopies
 
 @[expose] public section
 noncomputable section
@@ -32,10 +31,11 @@ private theorem cap_step (rs : List R) (p : Table Q R A) (K : ℕ)
     have lim := limited _ _ _ _ act r
     unfold Edit.apply
     cases (e r).pop <;> simp <;> omega
-  simp only [raw,List.length_cons,Nat.succ_le_succ_iff]
+  simp only [raw, List.length_cons]
   induction rs with
   | nil => simp
   | cons r rs ih =>
+    have bound := aux r
     simp only [List.flatMap_cons,List.length_append,List.length_cons,block,List.length_map,Nat.succ_mul] at *
     omega
 
@@ -43,7 +43,7 @@ private theorem cap_step (rs : List R) (p : Table Q R A) (K : ℕ)
 and number of transitions. This packages the physical single-tape clock for
 any parser with a linear transition bound. -/
 theorem compile_linear [Fintype Q] [Fintype R] [Fintype A] (rs : List R) (covers : ∀ r,r∈rs)
-    (p : Table Q R A) (K T : ℕ) (start : X→Config Q R A) (out : X→Word)
+    (p : Table Q R A) (K T : ℕ) (start : X → Config Q R A) (out : X → Word)
     (limited : ∀ q h q' e,p q h=.move q' e → ∀r,((e r).put).length≤K)
     (trace : ∀ x,∃ k y,k≤T*((raw rs (start x)).length+1) ∧ Moves p k (start x) y ∧ next p y=.inr (out x)) :
     PolynomialWriter (fun x => code rs (start x)) out := by
@@ -85,7 +85,7 @@ theorem compile_linear [Fintype Q] [Fintype R] [Fintype A] (rs : List R) (covers
 instruction has a common finite bound. Thus a trace polynomial in input
 length gives a physical polynomial writer without a separate space proof. -/
 theorem compile_poly [Fintype Q] [Fintype R] [Fintype A] (rs : List R) (covers : ∀r,r∈rs)
-    (p : Table Q R A) (T a : ℕ) (start : X→Config Q R A) (out : X→Word)
+    (p : Table Q R A) (T a : ℕ) (start : X → Config Q R A) (out : X → Word)
     (trace : ∀ x,∃ k y,k≤T*((raw rs (start x)).length+1)^a ∧ Moves p k (start x) y ∧
         next p y=.inr (out x)) :
     PolynomialWriter (fun x => code rs (start x)) out := by

@@ -1,4 +1,5 @@
 module
+public import IsohedralPolycube.GroupRecognition
 public import IsohedralPolycube.MemberAgreement
 @[expose] public section
 namespace IsohedralPolycube.PhysicalCorrectness
@@ -62,7 +63,8 @@ theorem pack_ok {A} (r : A → Cell) {w : List A} {s : List Z3} (good : w.map r=
     · simp only [e,h,true_and,↓reduceIte,FormP.choose,(zero_iff r good ht).2 h]
       exact F.refl _
     · have z : (allZero r).apply t=false := Bool.eq_false_iff.mpr (fun a => h ((zero_iff r good ht).1 a))
-      simpa only [e,h,true_and,↓reduceIte,FormP.choose,z] using disjoint
+      simpa only [e, h, true_and, ↓reduceIte, FormP.choose, z, Bool.false_eq_true, ite_false]
+        using disjoint
   · simpa only [e,false_and,↓reduceIte] using disjoint
 
 theorem lattice_ok {A} (r : A → Cell) {w : List A} {s : List Z3} (good : w.map r=cells s) (q : ℕ) :
@@ -113,7 +115,7 @@ theorem branch_ok {A} (r : A → Cell) {w : List A} {s : List Z3} (good : w.map 
       by simp [TermP.mul,TermP.fixed,Term.maxVar,(coef q).vars],
       by simp [TermP.mul,TermP.fixed,Term.degree,(coef q).degree]⟩
   have frob := ((T.refl (sum3 fun i => dot (basisVars i) (basisVars i))).le (square 1000)).and
-    (F.refl (frobenius inverseVars 10))
+    (F.refl (Search.frobenius inverseVars 10))
   have det := ((T.refl (det3 basisVars)).eq (coef q)).or ((T.refl (det3 basisVars)).eq minus)
   have rig (i : ℕ) := (F.refl (eqId (tr (rotVars i)) (rotVars i))).and
     ((T.refl (dot (offsetVars i) (offsetVars i))).le (square 2000))
@@ -126,10 +128,11 @@ theorem branch_ok {A} (r : A → Cell) {w : List A} {s : List Z3} (good : w.map 
   apply det.and
   apply (F.refl _).and
   apply F.and
-  · rw [allFixed_tree]
+  · simp only [id_eq, allFixed_tree]
     apply F.all
     intro i _
-    simpa only [rigidTest,both,pow_two] using rig i
+    simp only [rigidTest, both, pow_two]
+    exact rig i
   · exact (cover_ok r good q).and ((pack_ok r good q).and ((lattice_ok r good q).and
       ((action_ok r good q).and (F.refl _))))
 
@@ -147,7 +150,7 @@ theorem bounds (s : List Z3) : (PhysicalSentence.sentence s).maxVar ≤ 596 ∧
 theorem correct (s : List Z3) (v : ℕ → ℝ) :
     (PhysicalSentence.sentence s).TrueAt v ↔ (Search.sentence s).TrueAt v := (agreement s).truth v
 
-/-- The voxel-to-formula stage contributes no machine-existence hypothesis. -/
+/-- Compose the voxel writer with a decision procedure for bounded real formulas. -/
 theorem recognition_of_bounded_real_decision (decision : BoundedRealDecision) :
     PolynomialIsohedralRecognition := by
   obtain ⟨m,C,k,h⟩ := binaryPolytime_precompose voxelsCode (fun f : BoundedFormula => formulaCode f.val)
@@ -157,3 +160,39 @@ theorem recognition_of_bounded_real_decision (decision : BoundedRealDecision) :
   exact ⟨b,time,ans.trans ((correct s _).trans (sentence_iff_isohedral P s hs hc))⟩
 
 end IsohedralPolycube.PhysicalCorrectness
+
+namespace IsohedralPolycube
+
+/-- The input parser and syntax encoder are native binary one-tape machines.
+The middle pass supplies the formula events computed from the parsed records. -/
+theorem polynomialRecognition_of_record_tree_writer_and_decision (decision : BoundedRealDecision)
+    (middle : PolynomialWriter VoxelTape.records (fun s => FieldTape.treeTape (Search.sentence s))) :
+    PolynomialIsohedralRecognition :=
+  polynomialRecognition_of_extraction frameExtraction decision
+    (VoxelTape.compilerBound_of_record_tree_writer middle)
+
+end IsohedralPolycube
+
+namespace IsohedralPolycube.SymbolicCompiler
+
+/-- Recognition from the closed-expression template using the supplied writer
+for voxel records. -/
+theorem recognition_of_symbolic_writer (decision : BoundedRealDecision)
+    (writer : PolynomialWriter VoxelTape.records (fun s => FieldTape.treeTape (sentence s))) :
+    PolynomialIsohedralRecognition := by
+  have serial : PolynomialWriter (fun f : BoundedFormula => FieldTape.treeTape f.val)
+      (fun f : BoundedFormula => formulaCode f.val) := by
+    obtain ⟨m, C, k, h⟩ := FieldTape.formula_writer
+    exact ⟨m, C, k, fun f => h f.val⟩
+  have d₁ := binaryPolytime_precompose (fun f : BoundedFormula => FieldTape.treeTape f.val)
+    (fun f : BoundedFormula => formulaCode f.val) id _ serial decision
+  have d₂ := binaryPolytime_precompose VoxelTape.records
+    (fun f : BoundedFormula => FieldTape.treeTape f.val)
+    (fun s => ⟨sentence s, bounds s⟩) _ writer d₁
+  obtain ⟨m, C, k, h⟩ :=
+    binaryPolytime_precompose voxelsCode VoxelTape.records id _ VoxelTape.records_writer d₂
+  refine ⟨m, C, k, fun P s hs hc => ?_⟩
+  obtain ⟨b, time, ans⟩ := h s
+  exact ⟨b, time, ans.trans ((correct s _).trans (sentence_iff_isohedral P s hs hc))⟩
+
+end IsohedralPolycube.SymbolicCompiler

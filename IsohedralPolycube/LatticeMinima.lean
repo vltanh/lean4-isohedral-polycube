@@ -23,7 +23,7 @@ private theorem coeff_add_smul (u x y : V) (t : ℝ) :
   ring
 
 private theorem coeff_self {u : V} (hu : u ≠ 0) : projectionCoeff u u = 1 := by
-  simp [projectionCoeff,real_inner_self_eq_norm_sq,hu]
+  simp [projectionCoeff, hu]
 
 private theorem away_add_smul (u x y : V) (t : ℝ) :
     projectAway u (x+t•y) = projectAway u x + t • projectAway u y := by
@@ -37,7 +37,7 @@ private theorem col_nonzero (B : V ≃ₗ[ℝ] V) (i : Axis) : latticeColumn B i
   intro hz
   have e := B.injective (hz.trans B.map_zero.symm)
   have hi := congrArg (fun x : V => x i) e
-  simpa [EuclideanSpace.single_apply] using hi
+  simp [PiLp.single_apply] at hi
 
 private theorem projected_col_nonzero (B : V ≃ₗ[ℝ] V) :
     projectAway (latticeColumn B 0) (latticeColumn B 1) ≠ 0 := by
@@ -47,12 +47,15 @@ private theorem projected_col_nonzero (B : V ≃ₗ[ℝ] V) :
     sub_eq_zero.mp hz
   rw [← B.map_smul] at e
   have he := congrArg (fun x : V => x 1) (B.injective e)
-  norm_num [EuclideanSpace.single_apply] at he
+  norm_num [PiLp.single_apply] at he
 
 private theorem col_mem (B : V ≃ₗ[ℝ] V) (i : Axis) : latticeColumn B i ∈ latticeVectors B := by
   refine ⟨fun k => if k=i then 1 else 0, congrArg B ?_⟩
   ext k
-  by_cases h : k=i <;> simp [zvec,EuclideanSpace.single_apply,h,eq_comm]
+  by_cases h : k = i
+  · subst k
+    simp [zvec]
+  · simp [zvec, h, Ne.symm h]
 
 private theorem finite_lattice_ball (B : V ≃ₗ[ℝ] V) (R : ℝ) :
     {x ∈ latticeVectors B | ‖x‖ ≤ R}.Finite := by
@@ -68,6 +71,7 @@ private theorem finite_lattice_ball (B : V ≃ₗ[ℝ] V) (R : ℝ) :
   have he : inv (B (zvec z)) = zvec z := B.symm_apply_apply _
   rw [he] at h
   have c : |(z i : ℝ)| ≤ ‖zvec z‖ := by
+    change |(zvec z) i| ≤ ‖zvec z‖
     simpa only [Real.norm_eq_abs] using PiLp.norm_apply_le (zvec z) i
   have b : |(z i : ℝ)| ≤ (K : ℝ) := (c.trans h).trans (Int.le_ceil _)
   exact_mod_cast abs_le.mp b
@@ -77,15 +81,15 @@ private def shear (i j : Axis) (h : i ≠ j) (m : ℤ) : V ≃ₗ[ℝ] V :=
   LinearEquiv.transvection (f := PiLp.projₗ (𝕜 := ℝ) 2 (β := fun _ : Axis => ℝ) j)
     (v := (m : ℝ) • EuclideanSpace.single i (1 : ℝ))
     (by change (m : ℝ) * (EuclideanSpace.single i (1 : ℝ)) j = 0
-        simp [EuclideanSpace.single_apply,h,Ne.symm h])
+        simp [Ne.symm h])
 
 private theorem shear_col (B : V ≃ₗ[ℝ] V) (i j : Axis) (h : i ≠ j) (m : ℤ) (k : Axis) :
     latticeColumn ((shear i j h m).trans B) k =
       if k=j then latticeColumn B k + (m : ℝ) • latticeColumn B i else latticeColumn B k := by
   by_cases eq : k = j
   · subst k
-    simp [latticeColumn,shear,LinearEquiv.transvection.apply,EuclideanSpace.single_apply,PiLp.projₗ_apply]
-  · simp [latticeColumn,shear,LinearEquiv.transvection.apply,EuclideanSpace.single_apply,PiLp.projₗ_apply,eq,Ne.symm eq]
+    simp [latticeColumn, shear, LinearMap.transvection.apply]
+  · simp [latticeColumn, shear, LinearMap.transvection.apply, eq, Ne.symm eq]
 
 private theorem shear_lattice (B : V ≃ₗ[ℝ] V) (i j : Axis) (h : i ≠ j) (m : ℤ) :
     latticeVectors ((shear i j h m).trans B) = latticeVectors B := by
@@ -94,10 +98,9 @@ private theorem shear_lattice (B : V ≃ₗ[ℝ] V) (i j : Axis) (h : i ≠ j) (
     ext k
     by_cases hi : k=i
     · subst k
-      simp [shear,LinearEquiv.transvection.apply,EuclideanSpace.single_apply,zvec,changeZ,PiLp.projₗ_apply]
+      simp [shear, LinearMap.transvection.apply, zvec, changeZ]
       <;> ring
-    · simp [shear,LinearEquiv.transvection.apply,EuclideanSpace.single_apply,zvec,changeZ,
-          PiLp.projₗ_apply,hi,Ne.symm hi]
+    · simp [shear, LinearMap.transvection.apply, zvec, changeZ, hi, Ne.symm hi]
   ext x
   constructor
   · rintro ⟨z,rfl⟩
@@ -190,7 +193,8 @@ private theorem minimizing_basis (A : V ≃ₗ[ℝ] V) :
         _ ≤ _ := by
           rw [norm_smul,Real.norm_eq_abs]
           exact add_le_add h (mul_le_mul_of_nonneg_right (abs_sub_round _) (norm_nonneg _))
-    · simp [objective,v,away_add_smul,away_self hu]
+    · change ‖projectAway u (y + ((-k : ℤ) : ℝ) • u)‖ = ‖projectAway u y‖
+      rw [away_add_smul, away_self hu, smul_zero, add_zero]
   obtain ⟨v,⟨B,hB,h₀,h₁⟩,least₂⟩ := minimize_representatives A second objective inL₂
     start ⟨B₁,hB₁,hu₁,rfl⟩ _ reduce
   refine ⟨B,hB,?_,?_⟩

@@ -134,6 +134,22 @@ lemma dvd_of_mem_sturmSeq {d p q s : K[X]} (hp : d ∣ p) (hq : d ∣ q)
     · exact hp
     · exact ih hq ((EuclideanDomain.dvd_mod_iff hq).mpr (dvd_neg.mpr hp)) hs
 
+omit [DecidableEq K] in
+/-- Negating the dividend negates the polynomial remainder. -/
+lemma sturm_neg_mod (p q : K[X]) : (-p) % q = -(p % q) := by
+  simp only [mod_def, neg_modByMonic]
+
+private lemma mul_mod_mul_left {r : K[X]} (hr : r ≠ 0) (p q : K[X]) :
+    (r * p) % (r * q) = r * (p % q) := by
+  by_cases hq : q = 0
+  · simp [hq]
+  have hd : (r * q) ∣ r * p - r * (p % q) := by
+    rw [← mul_sub, ← eq_sub_iff_add_eq.mpr (EuclideanDomain.div_add_mod p q), ← mul_assoc]
+    exact dvd_mul_right _ _
+  refine (mod_eq_of_dvd_sub hd).trans ((mod_eq_self_iff (mul_ne_zero hr hq)).2 ?_)
+  rw [degree_mul, degree_mul]
+  exact WithBot.add_lt_add_left (degree_ne_bot.2 hr) (degree_mod_lt p hq)
+
 /-- Multiplying both arguments by a nonzero polynomial multiplies every entry of the Sturm
 sequence by it. -/
 lemma sturmSeq_mul_left {r : K[X]} (hr : r ≠ 0) (p q : K[X]) :
@@ -141,7 +157,7 @@ lemma sturmSeq_mul_left {r : K[X]} (hr : r ≠ 0) (p q : K[X]) :
   induction p, q using sturmSeq.induct
   next q => simp
   next p q hp ih =>
-    rw [sturmSeq_cons (mul_ne_zero hr hp), sturmSeq_cons hp, List.map_cons, neg_mod,
-      mul_mod_mul_left, ← mul_neg, ← neg_mod, ih]
+    rw [sturmSeq_cons (mul_ne_zero hr hp), sturmSeq_cons hp, List.map_cons, sturm_neg_mod,
+      mul_mod_mul_left hr, ← mul_neg, ← sturm_neg_mod, ih]
 
 end Polynomial

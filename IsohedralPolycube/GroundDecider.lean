@@ -1,9 +1,10 @@
 module
+
 public import IsohedralPolycube.GroundOperands
 public import IsohedralPolycube.GroundLiteral
 public import IsohedralPolycube.GroundSimple
 public import IsohedralPolycube.GroundLoop
-public import IsohedralPolycube.FrameFeasibility
+
 @[expose] public section
 namespace IsohedralPolycube.GroundDecider
 open GroundInterpreter GroundLayout StackProgram StackClock NativeSyntax Search Search.Projection
@@ -15,24 +16,26 @@ def instruction (t : Token) : Cmd Reg Glyph :=
   | .atom b => GroundOperands.instruction (.test b) | .rat => GroundLiteral.read
   | t => GroundSimple.simple t
 
-def K := GroundOperands.C+180
+def K := GroundOperands.C + 180
 
-theorem step_run (t : Token) (s : State) : ∃ n≤K*(mass s+1)^2,
+theorem step_run (t : Token) (s : State) : ∃ n ≤ K*(mass s+1)^2,
     Exec (instruction t) (store s) n (store (step t s)) := by
-  have big : GroundOperands.C*(mass s+1)^2≤K*(mass s+1)^2 :=
+  have big : GroundOperands.C*(mass s+1)^2 ≤ K*(mass s+1)^2 :=
     Nat.mul_le_mul_right _ (by simp [K])
-  have literal : 80*(mass s+1)≤K*(mass s+1)^2 := by
-    have h : 80≤K := by simp [K]; omega
-    have q : mass s+1≤(mass s+1)^2 := by nlinarith
+  have literal : 80*(mass s+1) ≤ K*(mass s+1)^2 := by
+    have h : 80 ≤ K := by simp [K]
+    have q : mass s + 1 ≤ (mass s + 1)^2 := by
+      rw [pow_two]
+      exact Nat.le_mul_of_pos_right _ (Nat.succ_pos _)
     exact Nat.mul_le_mul h q
-  have small : 100≤K*(mass s+1)^2 := by
-    have h : 100≤K := by simp [K]; omega
+  have small : 100 ≤ K*(mass s+1)^2 := by
+    have h : 100 ≤ K := by simp [K]
     exact h.trans (Nat.le_mul_of_pos_right _ (by positivity))
   have simple (v : Token) (g : GroundSimple.simpleTag v=true) :
-      ∃ n≤K*(mass s+1)^2, Exec (GroundSimple.simple v) (store s) n (store (step v s)) := by
+      ∃ n ≤ K*(mass s+1)^2, Exec (GroundSimple.simple v) (store s) n (store (step v s)) := by
     obtain ⟨n,h,z⟩ := GroundSimple.simple_run v s g
     exact ⟨n,h.trans small,z⟩
-  have binary (op : GroundKernel.Op) : ∃ n≤K*(mass s+1)^2,
+  have binary (op : GroundKernel.Op) : ∃ n ≤ K*(mass s+1)^2,
       Exec (GroundOperands.instruction op) (store s) n (store (step (GroundKernel.token op) s)) := by
     obtain ⟨n,h,z⟩ := GroundOperands.run op s
     exact ⟨n,h.trans big,z⟩

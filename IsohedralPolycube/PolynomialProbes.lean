@@ -4,7 +4,7 @@ public import IsohedralPolycube.RealFibers
 
 @[expose] public section
 noncomputable section
-local attribute [instance] Classical.propDecidable
+attribute [local instance] Classical.propDecidable
 namespace IsohedralPolycube.Search.Projection
 open Polynomial
 
@@ -18,7 +18,7 @@ private theorem root_part (p : Polynomial ℝ) (x : ℝ) :
     (nonzeroPart p).eval x=0 ↔ x∈rootsOf p := by
   by_cases h : p=0
   · simp [nonzeroPart,h,rootsOf]
-  · simpa [nonzeroPart,h,rootsOf] using (Polynomial.mem_roots h (a := x)).symm
+  · simp [nonzeroPart, h, rootsOf, Polynomial.mem_roots h]
 
 def carrier (i : ℕ) (v : ℕ → ℝ) : Formula → Polynomial ℝ
   | .bot => 1
@@ -104,15 +104,5 @@ theorem fiber_probe_iff (f : Formula) (hf : f.depth=0) (i : ℕ) (v : ℕ → �
         simp [choose,ab,probe,nonzeroPart,dn,rd]
       · simp [choose,ab,probe,hr a ha]
   · rintro ⟨x,_,h⟩; exact ⟨x,h⟩
-
-theorem pooled_probe_iff (P : Polycube) (s : List Z3) (hs : s.Nodup) (hc : s.toFinset=P.cells) :
-    HasIsohedralTiling (shape P.cells) ↔ ∃ v : ℕ → ℝ, (∀ k, 593≤k → v k=0) ∧
-      ∃ x ∈ rootsOf (probe (carrier 593 v (pooledMatrix s))),
-        (pooledMatrix s).TrueAt (Function.update v 593 x) := by
-  rw [pooled_fiber_iff P s hs hc]
-  apply exists_congr
-  intro v
-  exact and_congr_right (fun _ => (fiber_samples_iff _ (pooledMatrix_quantifier_free s) _ v).symm.trans
-    (fiber_probe_iff _ (pooledMatrix_quantifier_free s) _ v))
 
 end IsohedralPolycube.Search.Projection

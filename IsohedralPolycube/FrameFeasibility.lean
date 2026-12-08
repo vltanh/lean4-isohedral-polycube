@@ -38,8 +38,10 @@ theorem pooledMatrix_quantifier_free (s : List Z3) : (pooledMatrix s).depth = 0 
     induction xs with
     | nil => rfl
     | cons x xs ih =>
-      change max (max (zeroPadding _).depth (frameMatrix _ _).depth) _ = 0
-      rw [frameMatrix_quantifier_free,show (zeroPadding (x+1)).depth=0 from pad _,ih]; rfl
+      change max (max (zeroPadding (x+1)).depth (frameMatrix s (x+1)).depth)
+        (anyF xs fun j => .conj (zeroPadding (j+1)) (frameMatrix s (j+1))).depth = 0
+      rw [frameMatrix_quantifier_free, show (zeroPadding (x+1)).depth = 0 from pad _, ih]
+      rfl
   exact cols _
 
 theorem pooledMatrix_iff_isohedral (P : Polycube) (s : List Z3) (hs : s.Nodup)
@@ -75,12 +77,13 @@ theorem pooledMatrix_encoding_polynomial :
     | cons j xs ih =>
       have hj := hC s j (hx j (by simp))
       have tail := ih (fun k hk => hx k (by simp [hk]))
-      change (formulaCode (.disj (.conj (zeroPadding (j+1)) (frameMatrix s (j+1))) _)).length ≤ _
+      change (formulaCode (.disj (.conj (zeroPadding (j+1)) (frameMatrix s (j+1)))
+        (anyF xs fun k => .conj (zeroPadding (k+1)) (frameMatrix s (k+1))))).length ≤ _
       simp only [formulaCode,List.length_append,List.map_cons,List.sum_cons,List.length_cons,Nat.succ_mul,fixed] at *
       dsimp only [B] at *
       omega
   have h := fold (List.range 48) (fun _ hx => hx)
-  have pos : 1 ≤ B := by dsimp [B]; positivity
+  have pos : 1 ≤ B := Nat.succ_le_of_lt (by dsimp [B]; positivity)
   have fixed_le := Nat.mul_le_mul_left cost pos
   change _ ≤ (48*C+cost)*B
   rw [Nat.add_mul]
@@ -89,8 +92,6 @@ theorem pooledMatrix_encoding_polynomial :
   dsimp only [cost] at fixed_le ⊢
   rw [Nat.mul_assoc]
   omega
-
-abbrev QuantifierFreeFormula := {f : Formula // f.depth = 0}
 
 def FrameFeasibilityDecision : Prop :=
   BinaryPolytime (fun f : QuantifierFreeFormula => formulaCode f.val) (fun f => feasible f.val)

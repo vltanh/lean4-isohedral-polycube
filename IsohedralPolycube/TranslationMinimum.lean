@@ -32,7 +32,7 @@ private theorem voxel_midpoints {s : Finset Z3} {a : Z3} (ha : a ∈ s) {v : V}
     intro k
     change |(a k : ℝ)-(centre s) k-(1/2 : ℝ)*v k+(centre s) k-(a k : ℝ)| < _
     calc
-      _ = | -((1/2 : ℝ)*v k)| := by congr 1; ring
+      _ = |-((1/2 : ℝ) * v k)| := by congr 1; ring
       _ < _ := by rw [abs_neg]; exact half k
 
 /-- Two nonoverlapping translated copies of a nonempty voxel union have

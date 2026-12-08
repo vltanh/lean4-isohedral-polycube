@@ -18,21 +18,10 @@ def width (s : List Z3) := 2*(voxelsCode s).length+1
 def bank (s : List Z3) (j : Axis) (negative : Bool) : Bank :=
   ColumnSum.operands (width s) 0 (inputs s j negative)
 
-private theorem digit_bound (s : List Z3) (x : Z3) (hx : x ∈ s) (j : Axis) :
-    (bits (x j).natAbs).length ≤ coordinateDigits s := by
-  induction s with
-  | nil => simp at hx
-  | cons y ys ih =>
-    change _ ≤ ((bits (y 0).natAbs).length+(bits (y 1).natAbs).length+
-      (bits (y 2).natAbs).length)+coordinateDigits ys
-    rcases List.mem_cons.mp hx with rfl | hy
-    · fin_cases j <;> omega
-    · have h := ih hy; omega
-
 private theorem individual (s : List Z3) (j : Axis) (neg : Bool) (a : ℕ) (ha : a ∈ inputs s j neg) :
     a < 2^(voxelsCode s).length := by
   obtain ⟨x,hx,rfl⟩ := List.mem_map.mp ha
-  have dg := digit_bound s x hx j
+  have dg := coordinate_digit_bound s x hx j
   have hl := voxelsCode_length s
   have mag := (bits_length_le_iff (x j).natAbs (voxelsCode s).length).mp (by omega)
   have le : part neg (x j) ≤ (x j).natAbs := by
@@ -60,7 +49,8 @@ theorem native_value (s : List Z3) (j : Axis) (neg : Bool) :
     dsimp only [L]; omega
   have hsmall : (inputs s j neg).sum < 2^(width s) := by
     rw [large]
-    simp only [inputs,List.length_map] at fold
+    have len : (inputs s j neg).length = s.length := by simp [inputs]
+    rw [len] at fold
     have mult := Nat.mul_lt_mul_of_pos_right cnt (by positivity : 0 < 2^L)
     omega
   have fits : ∀ x ∈ 0::inputs s j neg, (bits x).length ≤ width s := by
@@ -82,6 +72,7 @@ theorem signed_total (s : List Z3) (j : Axis) :
   | cons z zs ih =>
     have zi : (part false (z j) : ℤ) - (part true (z j) : ℤ) = z j := by
       cases eq : z j <;> simp [part]
+      omega
     simp only [inputs,List.map_cons,List.sum_cons,Nat.cast_add] at ih ⊢
     omega
 
@@ -113,7 +104,7 @@ theorem centroid_adder :
   have sz := bank_size s j neg
   have small : (encode (bank s j neg)).length+1 ≤ 11*X^2 := by
     change _ ≤ 10*X^2 at sz
-    have : 1 ≤ X^2 := by dsimp [X]; positivity
+    have : 1 ≤ X^2 := Nat.one_le_pow _ _ (Nat.succ_pos _)
     omega
   calc
     _ ≤ C*(11*X^2)^d := Nat.mul_le_mul_left C (Nat.pow_le_pow_left small d)

@@ -2,6 +2,7 @@ module
 
 public import IsohedralPolycube.PointElimination
 public import IsohedralPolycube.FormulaSize
+public import IsohedralPolycube.FormulaCode
 
 @[expose] public section
 
@@ -40,8 +41,8 @@ private theorem elim_atoms (f : Matrix) (i : ℕ) :
     induction xs with
     | nil => simp [Matrix.atoms]
     | cons a xs ih =>
-      simp only [List.foldr_cons, Matrix.atoms, Matrix.guarded, substitute_atoms,
-        List.length_cons, Nat.succ_mul, ih]
+      rw [List.foldr_cons, Matrix.atoms, ih]
+      simp only [Matrix.guarded, Matrix.atoms, substitute_atoms, List.length_cons, Nat.succ_mul]
       omega
   rw [Matrix.elim,aux,sample_count,root_count]
 
@@ -68,8 +69,9 @@ private theorem combine {h : ℕ} (a b : Formula) {u v : ℕ} (ua : u ≤ (2*wei
     (vb : v ≤ (2*weight b)^exponent h) : u+v ≤ (2*(weight a+weight b))^exponent h := by
   have hp : 0 < exponent h := by unfold exponent; positivity
   obtain ⟨n,hn⟩ := Nat.exists_eq_succ_of_ne_zero hp.ne'
-  rw [hn] at *
-  simpa only [Nat.mul_add] using (Nat.add_le_add ua vb).trans (add_powers (2*weight a) (2*weight b) n)
+  have hab := Nat.add_le_add ua vb
+  rw [hn] at hab ⊢
+  simpa only [Nat.mul_add] using hab.trans (add_powers (2 * weight a) (2 * weight b) n)
 
 private theorem projection_bound (f : Formula) (d h : ℕ) (hf : f.depth ≤ h) :
     (readFormula d f).atoms ≤ (2*weight f)^(exponent h) := by
@@ -77,9 +79,9 @@ private theorem projection_bound (f : Formula) (d h : ℕ) (hf : f.depth ≤ h) 
   | bot => exact Nat.zero_le _
   | eq a b =>
     change 2 ≤ 2 ^ exponent h
-    have hp : 1 ≤ exponent h := by unfold exponent; positivity
+    have hp : 1 ≤ exponent h := Nat.succ_le_of_lt (by unfold exponent; positivity)
     simpa using Nat.pow_le_pow_right (by decide : 0<2) hp
-  | le a b => change 1 ≤ 2^exponent h; positivity
+  | le a b => exact Nat.succ_le_of_lt (by change 0 < 2^exponent h; positivity)
   | neg f ih => exact ih h hf
   | conj a b ha hb =>
     change max a.depth b.depth ≤ h at hf
@@ -96,7 +98,7 @@ private theorem projection_bound (f : Formula) (d h : ℕ) (hf : f.depth ≤ h) 
       have af : (readFormula d f).atoms ≤ B := ih h (by omega)
       have E : 8 ≤ exponent h := by
         unfold exponent
-        have : 1 ≤ 4^h := by positivity
+        have : 1 ≤ 4^h := Nat.succ_le_of_lt (by positivity)
         omega
       have w := weight_pos f
       have big : 8 ≤ B := by
@@ -120,7 +122,7 @@ private theorem projection_bound (f : Formula) (d h : ℕ) (hf : f.depth ≤ h) 
 
 theorem branch_bits (s : List Z3) (j : ℕ) (hj : j ∈ List.range 48) :
     (formulaCode (allF (tests s (j+1)) id)).length ≤ (formulaCode (sentence s)).length := by
-  have prefix (xs : List ℕ) (f : Formula) : (formulaCode f).length ≤
+  have withBinders (xs : List ℕ) (f : Formula) : (formulaCode f).length ≤
       (formulaCode (xs.foldr Formula.ex f)).length := by
     induction xs with
     | nil => exact le_rfl
@@ -135,7 +137,7 @@ theorem branch_bits (s : List Z3) (j : ℕ) (hj : j ∈ List.range 48) :
       rcases List.mem_cons.mp hx with rfl|h
       · omega
       · have := ih h; omega
-  exact (prefix (List.range (pointStart (j+1))) (allF (tests s (j+1)) id)).trans (lift _ hj)
+  exact (withBinders (List.range (pointStart (j+1))) (allF (tests s (j+1)) id)).trans (lift _ hj)
 
 /-- Each projected quantifier-free matrix has polynomially many comparisons in
 the length of the original word. Each of the three eliminations enumerates
