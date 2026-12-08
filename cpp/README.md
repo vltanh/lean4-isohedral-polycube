@@ -14,7 +14,7 @@ independently of Lean.
 ```sh
 make -C cpp
 cpp/isohedral-polycube cpp/examples/star.json
-cpp/isohedral-polycube cpp/examples/eight-copy.json
+cpp/isohedral-polycube cpp/examples/quarter-turn-code.json
 make -C cpp test
 ```
 
@@ -144,42 +144,54 @@ cpp/isohedral-polycube cpp/examples/quarter-turn-code.json
 
 [Example input](examples/quarter-turn-code.json) · [Figure and voxel generator](../docs/figures/quarter-turn-code.py)
 
-## An eight-copy box
+## Cuts and cavities in a cube
 
-The piece fills an $8\times8\times64$ box with its images under a
-quarter-turn about the long axis and a half-turn about a transverse axis.
-The rotations generate a group that cycles between the two ends of the box
-and around its long axis. Every voxel orbit has eight members. The piece
-starts with a connected spine and paths to its tips, and adds adjacent
-voxels from unused orbits until it represents every orbit.
+Label the voxel centres of a $3\times3\times3$ cube by $\{0,1,2\}^3$.
+Removing one voxel has four cases up to symmetry.
 
-Eight copies are the minimum for any rectangular box. Using voxel lower
-corners as coordinates, the piece has vertical segments at each corner of
-the $8\times8$ footprint. Their lower endpoints lie on the plane
-$z=7-x/8-y/4$, and their upper endpoints lie $57$ units higher. The convex
-hull therefore contains the slab between these planes over the footprint,
-of volume $8^2\cdot57=3648$. A box containing any rigid placement of the
-piece has at least that volume. Seven copies have combined volume $3584$.
+| Voxels removed | Tiling of space | Voxel input |
+| --- | --- | --- |
+| Corner $(2,2,2)$ | Translates | [Corner cut](examples/cube-corner-cut.json) |
+| Edge centre $(2,2,1)$ | Pairs related by point reflection | [Edge cut](examples/cube-edge-cut.json) |
+| Face centre $(1,1,2)$ | Impossible | [Face dent](examples/cube-face-dent.json) |
+| Interior $(1,1,1)$ | Impossible | [Sealed cavity](examples/unit-cavity.json) |
+| Corner and adjacent edge centre | Translates | [Corner and edge cut](examples/cube-corner-edge-cut.json) |
+| All corners | Impossible | [Clipped cube](examples/clipped-cube.json) |
 
-![One piece with arms at both ends, above the box made from eight rotated copies.](../docs/figures/eight-copy-tiling.png)
+![Isometric views and horizontal layers for the cube variants, including the sealed middle voxel and the cube with all eight corners removed.](../docs/figures/cube-variants.png)
 
-[Example input](examples/eight-copy.json) · [Construction and figure](../docs/figures/eight-copy-tiling.py)
+Removing all edge-centre voxels and all corners gives the
+[seven-cube star](#the-seven-cube-star).
 
-## Polycubes that cannot tile
+### How the corner cut tiles
 
-### One voxel removed
+The corner-cut cube contains one representative of each residue of
+$x+3y+9z\bmod 26$. Translate the cube by all integer vectors of residue
+zero. A basis for these translations is $(3,-1,0)$, $(0,3,-1)$ and
+$(-1,0,3)$. Their sum is $(2,2,2)$, so the voxel corresponding to the
+origin of that neighboring copy fills the missing corner.
 
-Removing the corner $(2,2,2)$ from the $3\times3\times3$ cube leaves one
-representative of each residue $x+3y+9z\bmod 26$. Its translates by the
-kernel of that map tile space. Removing the face centre $(1,1,2)$ instead
-creates a unit pocket open on one side. A cube reaching an inward corner
-of the pocket is forced to align and occupy that voxel. Its placed tile
-would have room for at most one face neighbor, while every voxel of the
-dented cube has at least two.
+![Two copies interlock at the missing corner. A horizontal slice of the full tiling shows the neighboring voxel outlined.](../docs/figures/corner-cut-tiling.png)
 
-![Removing the top corner leaves a tiler. Removing the centre voxel of the top face leaves a non-tiler.](../docs/figures/cube-one-voxel.png)
+### The edge cuts
 
-[Corner cut input](examples/cube-corner-cut.json) · [Face dent input](examples/cube-face-dent.json)
+For the edge-centre cut, use translations with $2x+18y-3z\equiv0\pmod{52}$.
+The input tile and its image under $p\mapsto(-1,2,3)-p$ cover complementary
+sets of residues. The point reflection exchanges the two copies, giving
+an isohedral tiling. Removing both that edge centre and its adjacent
+corner gives a translational tiling using $x-8y-11z\bmod 25$.
+
+### The face dent and the sealed cavity
+
+A cube reaching an inward corner of the face dent aligns with its walls
+and fills the missing voxel. It has space for at most one face neighbor
+there. Every voxel of the dented cube has at least two face neighbors, so
+no copy fits the dent.
+
+The interior cut leaves a sealed chamber of volume $1$ in a tile of volume
+$26$. Any copy whose interior enters the chamber must have its entire
+connected interior there. A tiling would fill the chamber with whole copies,
+so its volume would have to be a multiple of the tile volume.
 
 ### A cube with all corners removed
 
@@ -197,6 +209,10 @@ grid orientations and shifts, including reflections. Every branch of
 the patch search produces a conflict, regardless of the orientations of
 copies outside the forced patch. [Clipped cube input](examples/clipped-cube.json) ·
 [Patch check](test_solver.py)
+
+[Figure source](../docs/figures/cube-variants.py)
+
+## Polycubes that cannot tile
 
 ### A square pipe with open ends
 
@@ -217,17 +233,8 @@ a wall. The same argument applies to arbitrarily rotated or reflected copies.
 
 [Pipe input](examples/square-pipe.json) · [Figure source](../docs/figures/square-pipe.py)
 
-### A sealed unit cavity
-
-The one-voxel-thick shell of a $3\times3\times3$ cube has volume $26$ and
-encloses a chamber of volume $1$. A congruent copy whose interior enters the
-chamber must have its entire connected interior there. A tiling would fill
-the chamber with whole copies, so its volume would have to be a multiple of
-the tile volume. [Shell input](examples/unit-cavity.json)
-
 ```sh
 cpp/isohedral-polycube cpp/examples/square-pipe.json
-cpp/isohedral-polycube cpp/examples/unit-cavity.json
 ```
 
 ## Search
@@ -235,9 +242,9 @@ cpp/isohedral-polycube cpp/examples/unit-cavity.json
 The solver checks whether a subgroup of the box symmetries moves the tile
 through an orbit that fills its bounding box. It also checks for sealed
 chambers whose volume is incompatible with the tile volume, unit-width
-tunnel obstructions, and translational tilings certified by residues in
-integer lattices. A bounded
-grid scan finds sealed chambers by exploring face-connected empty voxels.
+tunnel obstructions, and lattice tilings certified by residues. The lattice
+search tries translates of one copy and pairs related by point reflection.
+A bounded grid scan finds sealed chambers by exploring face-connected empty voxels.
 When the box exceeds the scan budget, the chamber check looks for sealed unit
 cavities. A bounded local placement search checks for conflicts from forced
 voxels. If these tests give no decision, the solver runs the real-algebraic

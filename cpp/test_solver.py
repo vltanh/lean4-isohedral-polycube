@@ -137,6 +137,17 @@ assert not can_extend_clipped_patch(clipped)
 corner_cut = json.loads((HERE / "examples/cube-corner-cut.json").read_text())
 check_grid_witness(corner_cut, solve(corner_cut))
 assert {(x + 3 * y + 9 * z) % 26 for x, y, z in corner_cut} == set(range(26))
+edge_cut = json.loads((HERE / "examples/cube-edge-cut.json").read_text())
+result = solve(edge_cut)
+check_grid_witness(edge_cut, result)
+assert len(result["representatives"]) == 2
+assert matrix(result["representatives"][1]["orientation"]) == ((-1, 0, 0), (0, -1, 0), (0, 0, -1))
+edge_residues = {(2 * x + 18 * y - 3 * z) % 52 for x, y, z in edge_cut}
+assert len(edge_residues) == len(edge_cut)
+assert edge_residues == set(range(52)) - {(25 - r) % 52 for r in edge_residues}
+corner_edge_cut = json.loads((HERE / "examples/cube-corner-edge-cut.json").read_text())
+check_grid_witness(corner_edge_cut, solve(corner_edge_cut))
+assert {(x - 8 * y - 11 * z) % 25 for x, y, z in corner_edge_cut} == set(range(25))
 dent = json.loads((HERE / "examples/cube-face-dent.json").read_text())
 assert solve(dent) == corner_failure
 
@@ -170,18 +181,15 @@ for x, y in product(range(4), repeat=2):
     box_volume_lower_bound += (a + b + c + d + max(a + c, b + d)) / 6
 assert box_volume_lower_bound == Fraction(1181, 3) > 3 * len(twist)
 
-eight_copy = json.loads((HERE / "examples/eight-copy.json").read_text())
-result = solve(eight_copy)
-check_grid_witness(eight_copy, result)
-assert matrix(result["basis"]) == ((8, 0, 0), (0, 8, 0), (0, 0, 64))
-assert len(result["representatives"]) == 8
-cells = set(map(tuple, eight_copy))
-for i, j in product(range(2), repeat=2):
-    # The outer voxel edges give a pair of vertices separated by 57 units.
-    slope = i + 2 * j
-    assert (7 * i, 7 * j, 7 - slope) in cells
-    assert (7 * i, 7 * j, 63 - slope) in cells
-assert 8**2 * 57 > 7 * len(eight_copy)
+# A 2-by-4-by-6 box has no symmetry of order four, so the four placements
+# exercise subgroup search beyond the powers of a single symmetry.
+half_turns = [(0, 0, z) for z in range(5)] + [(0, 1, z) for z in range(2, 5)] + [
+    (0, 2, 4), (0, 2, 5), (1, 2, 5), (1, 3, 5),
+]
+result = solve(half_turns)
+check_grid_witness(half_turns, result)
+assert matrix(result["basis"]) == ((2, 0, 0), (0, 4, 0), (0, 0, 6))
+assert len(result["representatives"]) == 4
 
 ell = [[0, 0, 0], [1, 0, 0], [0, 1, 0]]
 check_grid_witness(ell, solve(ell))

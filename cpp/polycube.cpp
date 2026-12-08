@@ -390,36 +390,81 @@ std::optional<Witness> box_tiling(const Polycube& tile, const Cell& extents, Clo
 }
 
 // A column Hermite form gives unique residues by reducing from the last row up.
-std::optional<Witness> lattice_tiling(const Polycube& tile, Clock::time_point deadline) {
+Cell lattice_residue(const IntMatrix& basis, Cell point) {
+    for (int col = 2; col >= 0; --col) {
+        const auto modulus = basis[col][col];
+        const auto remainder = (point[col] % modulus + modulus) % modulus;
+        const auto quotient = (point[col] - remainder) / modulus;
+        for (int row = 0; row <= col; ++row) point[row] -= quotient * basis[row][col];
+    }
+    return point;
+}
+
+std::optional<Witness> inverted_pair(const Polycube& tile, const IntMatrix& basis,
+                                     const std::set<Cell>& residues, Integer& work_remaining) {
+    const Cell limits{basis[0][0], basis[1][1], basis[2][2]};
+    Cell missing{};
+    while (residues.count(missing)) {
+        for (int axis = 0; axis < 3; ++axis) {
+            if (++missing[axis] < limits[axis]) break;
+            missing[axis] = 0;
+        }
+    }
+    for (const auto& p : residues) {
+        work_remaining -= static_cast<Integer>(residues.size());
+        if (work_remaining < 0) return std::nullopt;
+        // The reflected tile must cover `missing`, so its offset is p + missing for some p.
+        const auto offset = lattice_residue(basis, add(p, missing));
+        const auto disjoint = std::none_of(residues.begin(), residues.end(), [&](const Cell& r) {
+            const Cell image{offset[0] - r[0], offset[1] - r[1], offset[2] - r[2]};
+            return residues.count(lattice_residue(basis, image)) != 0;
+        });
+        if (!disjoint) continue;
+
+        const IntMatrix inversion{{{-1, 0, 0}, {0, -1, 0}, {0, 0, -1}}};
+        Vec<std::string> translation{};
+        for (int axis = 0; axis < 3; ++axis) {
+            const mpq_class shifted = static_cast<long>(offset[axis]) - 2 * tile.local_centroid[axis];
+            translation[axis] = shifted.get_str();
+        }
+        const Vec<std::string> zero{"0", "0", "0"};
+        auto base = base_placement();
+        base.tile_action = {{0, zero}, {1, zero}};
+        const auto orientation = strings(inversion);
+        Placement other{orientation, translation, orientation, {{1, zero}, {0, zero}}};
+        return Witness{strings(basis), {base, other}};
+    }
+    return std::nullopt;
+}
+
+std::optional<Witness> lattice_tiling(const Polycube& tile, int copies, Clock::time_point deadline) {
     const auto n = static_cast<Integer>(tile.cells.size());
     if (n > 10000) return std::nullopt;
+    const auto index = n * copies;
     Integer work_remaining = 1000000;
-    for (Integer a = 1; a <= n; ++a) {
-        if (n % a != 0) continue;
-        for (Integer d = 1; d <= n / a; ++d) {
-            if ((n / a) % d != 0) continue;
-            const Integer f = n / a / d;
+    for (Integer a = 1; a <= index; ++a) {
+        if (index % a != 0) continue;
+        for (Integer d = 1; d <= index / a; ++d) {
+            if ((index / a) % d != 0) continue;
+            const Integer f = index / a / d;
             for (Integer b = 0; b < a; ++b) {
                 for (Integer c = 0; c < a; ++c) {
                     for (Integer e = 0; e < d; ++e) {
                         check_time(deadline);
                         work_remaining -= n;
                         if (work_remaining < 0) return std::nullopt;
+                        const IntMatrix basis{{{a, b, c}, {0, d, e}, {0, 0, f}}};
                         std::set<Cell> residues;
                         for (const auto& cell : tile.cells) {
-                            const Integer z = cell[2] / f;
-                            const Integer y = cell[1] - z * e;
-                            const Integer yr = (y % d + d) % d;
-                            const Integer x = cell[0] - z * c - ((y - yr) / d) * b;
-                            const Cell residue{(x % a + a) % a, yr, cell[2] % f};
-                            if (!residues.insert(residue).second) break;
+                            if (!residues.insert(lattice_residue(basis, cell)).second) break;
                         }
-                        if (residues.size() == tile.cells.size()) {
-                            const IntMatrix basis{{{a, b, c}, {0, d, e}, {0, 0, f}}};
+                        if (residues.size() != tile.cells.size()) continue;
+                        if (copies == 1) {
                             auto base = base_placement();
                             base.tile_action.push_back({0, {"0", "0", "0"}});
                             return Witness{strings(basis), {base}};
                         }
+                        if (auto witness = inverted_pair(tile, basis, residues, work_remaining)) return witness;
                     }
                 }
             }
@@ -517,10 +562,11 @@ Result recognize(const Polycube& tile, Clock::time_point deadline, bool real_onl
             if (has_tunnel_obstruction(tile, extents, deadline)) {
                 return {"no", "unit-width tunnel forces a voxel neighbor into its wall"};
             }
-            if (auto witness = lattice_tiling(tile, deadline)) return {"yes", "", std::move(*witness)};
+            if (auto witness = lattice_tiling(tile, 1, deadline)) return {"yes", "", std::move(*witness)};
             if (has_forced_corner_conflict(tile, extents, deadline)) {
                 return {"no", "forced voxel placements conflict"};
             }
+            if (auto witness = lattice_tiling(tile, 2, deadline)) return {"yes", "", std::move(*witness)};
         }
         return real_search(tile, deadline);
     } catch (const TimeLimit&) {
