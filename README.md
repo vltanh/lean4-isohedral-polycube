@@ -22,6 +22,17 @@ $2\times2\times2$ cell. Translating the cell by vectors in $2\mathbb{Z}^3$ fills
 space. The half-turn preserves the tiling, so together with the translations it
 can carry any tile to any other.*
 
+## Try the C++ solver
+
+```sh
+make -C cpp
+cpp/isohedral-polycube cpp/examples/skew-tetracube.json
+```
+
+A positive result gives the exact period vectors, the placement of each tile
+representative, and the symmetries that map between them.
+[Build requirements and witness format](cpp/README.md)
+
 ## Definitions
 
 A `Polycube` is a nonempty finite set of integer voxel centres connected through shared
