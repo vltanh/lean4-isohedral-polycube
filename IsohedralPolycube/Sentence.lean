@@ -15,7 +15,7 @@ inductive Formula where
   deriving Repr
 
 namespace Term
-def val (v : ℕ → ℝ) : Term → ℝ
+noncomputable def val (v : ℕ → ℝ) : Term → ℝ
   | .var i => v i | .const c => c | .add a b => val v a + val v b
   | .mul a b => val v a * val v b
 end Term
@@ -35,79 +35,110 @@ def sub (a b : Term) := Term.add a (.mul (.const (-1)) b)
 
 abbrev Vec := Axis → Term
 abbrev Mat := Axis → Axis → Term
-private def axes : List Axis := [0,1,2]
-private def sum3 (v : Vec) := Term.add (v 0) (.add (v 1) (v 2))
-private def dot (u v : Vec) := sum3 fun k => .mul (u k) (v k)
-private def addV (u v : Vec) : Vec := fun k => .add (u k) (v k)
-private def subV (u v : Vec) : Vec := fun k => sub (u k) (v k)
-private def act (a : Mat) (x : Vec) : Vec := fun k => dot (a k) x
-private def tr (a : Mat) : Mat := fun i j => a j i
-private def eqV (u v : Vec) := allF axes fun k => .eq (u k) (v k)
-private def eqId (a b : Mat) := allF axes fun i => allF axes fun j =>
+def axes : List Axis := [0,1,2]
+def sum3 (v : Vec) := Term.add (v 0) (.add (v 1) (v 2))
+def dot (u v : Vec) := sum3 fun k => .mul (u k) (v k)
+def subV (u v : Vec) : Vec := fun k => sub (u k) (v k)
+def act (a : Mat) (x : Vec) : Vec := fun k => dot (a k) x
+def tr (a : Mat) : Mat := fun i j => a j i
+def eqV (u v : Vec) := allF axes fun k => .eq (u k) (v k)
+def eqId (a b : Mat) := allF axes fun i => allF axes fun j =>
   .eq (dot (a i) (tr b j)) (.const (if i = j then 1 else 0))
-private def zeroV : Vec := fun _ => .const 0
-private def box (x : Vec) (r : ℚ) := allF axes fun i => both (.le (.const (-r)) (x i)) (.le (x i) (.const r))
-private def matAt (k : ℕ) : Mat := fun i j => .var (k+3*i.val+j.val)
-private def vecAt (k : ℕ) : Vec := fun i => .var (k+i.val)
-private def integerV (z : Z3) : Vec := fun i => .const (z i)
-private def allPoint (base : ℕ) (f : Formula) := Formula.neg
+def zeroV : Vec := fun _ => .const 0
+def matAt (k : ℕ) : Mat := fun i j => .var (k+3*i.val+j.val)
+def vecAt (k : ℕ) : Vec := fun i => .var (k+i.val)
+def integerV (z : Z3) : Vec := fun i => .const (z i)
+def allPoint (base : ℕ) (f : Formula) := Formula.neg
   (((List.range 3).map (base+·)).foldr Formula.ex (.neg f))
-private def frobenius (a : Mat) (r : ℚ) := Formula.le
+def frobenius (a : Mat) (r : ℚ) := Formula.le
   (sum3 fun i => dot (a i) (a i)) (.const (r*r))
 
-/-- Explicit list of integral vectors. Its length is `(2*m+1)^3`. -/
-def shifts (m : ℕ) : List Z3 := Id.run do
-  let ints := (List.range (2*m+1)).map fun j => (j : ℤ)-(m : ℤ)
-  return ints.flatMap fun a => ints.flatMap fun b => ints.map fun c => ![a,b,c]
+def boundedIntegers (m : ℕ) : List ℤ :=
+  (List.range (2*m+1)).map fun j => (j : ℤ)-(m : ℤ)
+
+/-- Explicit cartesian cube of integer offsets. -/
+def shifts (m : ℕ) : List Z3 :=
+  (boundedIntegers m).flatMap fun a => (boundedIntegers m).flatMap fun b =>
+    (boundedIntegers m).map fun c => ![a,b,c]
+
+private theorem uniform_flatMap_length {α β} (f : α → List β) (k : ℕ)
+    (h : ∀ a, (f a).length = k) (xs : List α) : (xs.flatMap f).length = xs.length * k := by
+  induction xs with
+  | nil => simp
+  | cons a xs ih => simp [List.flatMap_cons, h, ih, Nat.succ_mul, Nat.add_comm]
+
+theorem shifts_length (m : ℕ) : (shifts m).length = (2*m+1)^3 := by
+  let l := boundedIntegers m
+  have h : l.length = 2*m+1 := by simp [l, boundedIntegers]
+  have row (a : ℤ) : (l.flatMap fun b => l.map fun c => (![a,b,c] : Z3)).length = l.length*l.length :=
+    uniform_flatMap_length _ _ (fun _ => by simp) l
+  change (l.flatMap (fun a => l.flatMap (fun b => l.map (fun c => (![a,b,c] : Z3))))).length = _
+  rw [uniform_flatMap_length _ _ row, h]
+  ring
 
 /-- Use the same centre as the mathematical shape. Open cube interiors suffice
 for the intersection test, while coverage and whole-tile equality use closed cubes. -/
-private def member (s : List Z3) (openCube : Bool) (x : Vec) :=
-  let n : ℚ := s.length
-  let c : Axis → ℚ := fun j => ((s.map (fun z => (z j : ℚ))).sum)/n
+def centroidCoordinate (s : List Z3) (j : Axis) : ℚ :=
+  ((s.map (fun z => (z j : ℚ))).sum) / (s.length : ℚ)
+
+def member (s : List Z3) (openCube : Bool) (x : Vec) :=
   anyF s fun z => allF axes fun j =>
-    let y := Term.add (x j) (.const (c j - (z j : ℚ)))
+    let y := Term.add (x j) (.const (centroidCoordinate s j - (z j : ℚ)))
     if openCube then both (ltF (.const (-1/2)) y) (ltF y (.const (1/2)))
     else both (.le (.const (-1/2)) y) (.le y (.const (1/2)))
 
-private def det3 (a : Mat) : Term :=
+def det3 (a : Mat) : Term :=
   let minor (i j : Axis) := sub (.mul (a 1 i) (a 2 j)) (.mul (a 1 j) (a 2 i))
   .add (sub (.mul (a 0 0) (minor 1 2)) (.mul (a 0 1) (minor 0 2))) (.mul (a 0 2) (minor 0 1))
 
+def basisVars := matAt 0
+def inverseVars := matAt 9
+def rotVars (i : ℕ) := matAt (18+12*i)
+def offsetVars (i : ℕ) := vecAt (27+12*i)
+def pointStart (q : ℕ) := 18+12*q
+def testPoint (q : ℕ) := vecAt (pointStart q)
+def unplace (i : ℕ) (x : Vec) := act (tr (rotVars i)) (subV x (offsetVars i))
+def tileAt (s : List Z3) (i : ℕ) (z : Z3) (openCube : Bool) (y : Vec) :=
+  member s openCube (unplace i (subV y (act basisVars (integerV z))))
+
+def cellTest (x : Vec) := allF axes fun j =>
+  both (.le (.const 0) (act inverseVars x j)) (ltF (act inverseVars x j) (.const 1))
+
+def detTest (size : ℚ) := Formula.disj (.eq (det3 basisVars) (.const size)) (.eq (det3 basisVars) (.const (-size)))
+
+def baseTest := both (eqV (offsetVars 0) zeroV) (allF axes fun i => allF axes fun j =>
+  .eq (rotVars 0 i j) (.const (if i=j then 1 else 0)))
+
+def rigidTest (n i : ℕ) := both (eqId (tr (rotVars i)) (rotVars i))
+  (.le (dot (offsetVars i) (offsetVars i)) (.const ((2000*(n:ℚ))^2)))
+
+def coverTest (s : List Z3) (q : ℕ) (sh : List Z3) := allPoint (pointStart q)
+  (implies (cellTest (testPoint q)) (anyF (List.range q) fun i => anyF sh fun z => tileAt s i z false (testPoint q)))
+
+def packTest (s : List Z3) (q : ℕ) (sh : List Z3) :=
+  allF (List.range q) fun i => allF (List.range q) fun j => allF sh fun z =>
+  if i=j ∧ z=0 then .neg .bot else allPoint (pointStart q)
+    (.neg (both (tileAt s i 0 true (testPoint q)) (tileAt s j z true (testPoint q))))
+
+def latticeTest (q : ℕ) (sh : List Z3) := allF (List.range q) fun i =>
+  allF axes fun k => anyF sh fun z => eqV (act (rotVars i) (tr basisVars k)) (act basisVars (integerV z))
+
+def actionTest (s : List Z3) (q : ℕ) (sh : List Z3) :=
+  allF (List.range q) fun i => anyF (List.range q).permutations fun π => allF (List.range q) fun j =>
+  let k := π[j]?.getD 0
+  if k < q then anyF sh fun z => allPoint (pointStart q)
+    (iffF (member s false (unplace j (unplace i (testPoint q)))) (tileAt s k z false (testPoint q)))
+  else .bot
+
 /-- q is the number of explicitly placed lattice-orbit representatives.
 Positions are real and the matrices range over O(3), including reflections. -/
-def branch (s : List Z3) (q : ℕ) : Formula := Id.run do
+def branch (s : List Z3) (q : ℕ) : Formula :=
   let n := s.length
-  let m := 200000*n
-  let sh := shifts m
-  let I := List.range q
-  let B := matAt 0
-  let E := matAt 9
-  let Q (i : ℕ) := matAt (18+12*i)
-  let t (i : ℕ) := vecAt (27+12*i)
-  let top := 18+12*q
-  let x := vecAt top
-  let unplace (i : ℕ) (x : Vec) := act (tr (Q i)) (subV x (t i))
-  let tileAt (i : ℕ) (z : Z3) (openCube : Bool) (y : Vec) :=
-    member s openCube (unplace i (subV y (act B (integerV z))))
-  let parallelepiped := allF axes fun j => both (.le (.const 0) (act E x j)) (ltF (act E x j) (.const 1))
-  let size : ℚ := q*n
-  let detOK := Formula.disj (.eq (det3 B) (.const size)) (.eq (det3 B) (.const (-size)))
-  let radii := both (frobenius B (1000*n)) (frobenius E 10)
-  let base := both (eqV (t 0) zeroV) (allF axes fun i => allF axes fun j =>
-    .eq (Q 0 i j) (.const (if i=j then 1 else 0)))
-  let ortho := allF I fun i => both (eqId (tr (Q i)) (Q i))
-    (.le (dot (t i) (t i)) (.const ((2000*(n:ℚ))^2)))
-  let cover := allPoint top (implies parallelepiped (anyF I fun i => anyF sh fun z => tileAt i z false x))
-  let pack := allF I fun i => allF I fun j => allF sh fun z =>
-    if i=j ∧ z=0 then .neg .bot else allPoint top (.neg (both (tileAt i 0 true x) (tileAt j z true x)))
-  let normL := allF I fun i => allF axes fun k => anyF sh fun z =>
-    eqV (act (Q i) (tr B k)) (act B (integerV z))
-  let action := allF I fun i => anyF I.permutations fun π => allF I fun j =>
-    let k := π[j]?.getD 0
-    anyF sh fun z => allPoint top (iffF (member s false (unplace j (unplace i x))) (tileAt k z false x))
-  let body := allF [eqId E B, radii, detOK, base, ortho, cover, pack, normL, action] id
-  return (List.range top).foldr Formula.ex body
+  let sh := shifts (200000*n)
+  let tests := [eqId inverseVars basisVars, both (frobenius basisVars (1000*n)) (frobenius inverseVars 10),
+    detTest (q*n), baseTest, allF (List.range q) (rigidTest n), coverTest s q sh,
+    packTest s q sh, latticeTest q sh, actionTest s q sh]
+  (List.range (pointStart q)).foldr Formula.ex (allF tests id)
 
 def sentence (s : List Z3) := anyF (List.range 48) fun j => branch s (j+1)
 

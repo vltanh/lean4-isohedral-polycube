@@ -3,6 +3,8 @@ import Mathlib
 /-! The abstract and periodic tilings below take place in Euclidean three-space.
 The cell, radius and lattice bounds are separated from the group-action proof.
 The manuscript proves the named geometric inputs to `extractFrame`. -/
+noncomputable section
+
 namespace IsohedralPolycube
 
 abbrev Axis := Fin 3

@@ -1,4 +1,5 @@
-import IsohedralPolycube.Sentence
+import IsohedralPolycube.Bounds
+import IsohedralPolycube.Membership
 
 namespace IsohedralPolycube
 open Search
@@ -85,16 +86,18 @@ theorem mem_shifts (m : ℕ) (z : Z3) : z ∈ Search.shifts m ↔
       refine ⟨(a+(m:ℤ)).toNat, ?_, ?_⟩ <;> omega
   constructor
   · intro h
-    simp only [Search.shifts, Id.run, List.mem_flatMap, List.mem_map] at h
-    obtain ⟨a,ha,b,hb,c,hc,rfl⟩ := h
+    obtain ⟨a,ha,hr⟩ := List.mem_flatMap.mp h
+    obtain ⟨b,hb,hr⟩ := List.mem_flatMap.mp hr
+    obtain ⟨c,hc,rfl⟩ := List.mem_map.mp hr
     have ha' := (line a).mp ha
     have hb' := (line b).mp hb
     have hc' := (line c).mp hc
     intro i; fin_cases i <;> assumption
   · intro h
-    change z ∈ _
-    simp only [Search.shifts, Id.run, List.mem_flatMap]
-    refine ⟨z 0,(line _).mpr (h 0),z 1,(line _).mpr (h 1),?_⟩
+    apply List.mem_flatMap.mpr
+    refine ⟨z 0,(line _).mpr (h 0),?_⟩
+    apply List.mem_flatMap.mpr
+    refine ⟨z 1,(line _).mpr (h 1),?_⟩
     apply List.mem_map.mpr
     exact ⟨z 2,(line _).mpr (h 2),by ext k; fin_cases k <;> rfl⟩
 
@@ -198,42 +201,10 @@ def BinaryPolytime {A : Type} (encode : A → Word) (yes : A → Prop) : Prop :=
   ∃ (m : Machine) (c k : ℕ), ∀ a, ∃ b, answer m (encode a) (c*((encode a).length+1)^k) = some b ∧
     (b=true ↔ yes a)
 
-def Term.maxVar : Term → ℕ
-  | .var i => i | .const _ => 0 | .add a b | .mul a b => max a.maxVar b.maxVar
-
-def Formula.maxVar : Formula → ℕ
-  | .bot => 0 | .eq a b | .le a b => max a.maxVar b.maxVar
-  | .neg a => a.maxVar | .conj a b | .disj a b => max a.maxVar b.maxVar
-  | .ex i a => max i a.maxVar
-
-def Term.degree : Term → ℕ
-  | .var _ => 1 | .const _ => 0 | .add a b => max a.degree b.degree | .mul a b => a.degree+b.degree
-
-def Formula.degree : Formula → ℕ
-  | .bot => 0 | .eq a b | .le a b => max a.degree b.degree
-  | .neg a | .ex _ a => a.degree | .conj a b | .disj a b => max a.degree b.degree
-
-/-- Renegar's fixed-variable decision theorem used as a library dependency.
-For fixed variables and degree, CAD also gives this bound for arbitrary Boolean
-combinations. Our explicit formulas use only an initial block of existential
-parameters followed locally by a single universal point, and never rebind a
-variable along one path; the depth bound matters for general input syntax. -/
-def Formula.depth : Formula → ℕ
-  | .bot | .eq _ _ | .le _ _ => 0 | .neg a => a.depth
-  | .conj a b | .disj a b => max a.depth b.depth | .ex _ a => a.depth+1
-
 abbrev BoundedFormula := {f : Formula // f.maxVar ≤ 600 ∧ f.degree ≤ 10 ∧ f.depth ≤ 600}
 
 theorem renegar : BinaryPolytime (fun f : BoundedFormula => formulaCode f.val)
     (fun f => f.val.TrueAt (fun _ => 0)) := by
-  sorry
-
-theorem sentence_bounds (s : List Z3) : (Search.sentence s).maxVar ≤ 600 ∧
-    (Search.sentence s).degree ≤ 10 ∧ (Search.sentence s).depth ≤ 600 := by
-  -- The last point coordinate has index 18 + 12*48 + 2 = 596. The
-  -- deepest quantifier path binds at most 18 + 12*48 + 3 = 597 scalars.
-  -- Inverse images under two variable rigid placements have degree at most
-  -- three. Determinants have degree three, and the norm tests have degree two.
   sorry
 
 /-- Polynomial-time precomposition with the explicit function `Search.sentence`.
