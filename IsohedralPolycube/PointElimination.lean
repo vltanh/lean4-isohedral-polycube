@@ -83,7 +83,7 @@ theorem readFormula_correct (h : projectable d f) (p v : ℕ → ℝ) :
   | eq a b =>
     simp only [readFormula,Matrix.Holds,weak_iff,readTerm_correct h.1,readTerm_correct h.2,
       Formula.TrueAt]
-    exact le_antisymm_iff.symm
+    exact ⟨fun h => le_antisymm h.1 h.2,fun h => ⟨h.le,h.ge⟩⟩
   | le a b => simpa only [readFormula,weak_iff,readTerm_correct h.1,readTerm_correct h.2,Formula.TrueAt]
   | neg f ih => exact not_congr (ih h v)
   | conj f g hf hg => exact and_congr (hf h.1 v) (hg h.2 v)

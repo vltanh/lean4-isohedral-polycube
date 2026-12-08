@@ -887,7 +887,7 @@ def mid (a b : Fraction) : Fraction :=
   ⟨.add (.scale b.den a.num) (.scale a.den b.num), .mul (.const 2) (.mul a.den b.den)⟩
 
 def samples (rs : List Fraction) : List Fraction :=
-  [origin] ++ rs ++ rs.map (fun a => shift a (-1)) ++ rs.map (fun a => shift a 1) ++
+  ((([origin] ++ rs) ++ rs.map (fun a => shift a (-1))) ++ rs.map (fun a => shift a 1)) ++
     rs.flatMap (fun a => rs.map (mid a))
 
 def Matrix.guarded (f : Matrix) (i : ℕ) (s : Fraction) : Matrix :=
@@ -954,6 +954,38 @@ theorem existentialSentence_iff_isohedral (P : Polycube) (s : List Z3) (hs : s.N
 
 theorem frameMatrix_atom_bound (s : List Z3) (j : ℕ) (hj : j ∈ List.range 48) :
     (frameMatrix s (j+1)).atoms ≤ (2*(formulaCode (sentence s)).length)^512 := by
+  sorry
+
+def zeroPadding (q : ℕ) : Formula :=
+  allF ((List.range 594).filter fun i => decide (pointStart q ≤ i)) fun i =>
+    .eq (.var i) (.const 0)
+
+def pooledMatrix (s : List Z3) : Formula := anyF (List.range 48) fun j =>
+  .conj (zeroPadding (j+1)) (frameMatrix s (j+1))
+
+def feasible (f : Formula) : Prop :=
+  ∃ v : ℕ → ℝ, (∀ k, 594 ≤ k → v k = 0) ∧ f.TrueAt v
+
+abbrev QuantifierFreeFormula := {f : Formula // f.depth = 0}
+
+def FrameFeasibilityDecision : Prop :=
+  BinaryPolytime (fun f : QuantifierFreeFormula => formulaCode f.val) (fun f => feasible f.val)
+
+theorem pooledMatrix_quantifier_free (s : List Z3) : (pooledMatrix s).depth = 0 := by
+  sorry
+
+theorem pooledMatrix_iff_isohedral (P : Polycube) (s : List Z3) (hs : s.Nodup)
+    (hc : s.toFinset = P.cells) : feasible (pooledMatrix s) ↔ HasIsohedralTiling (shape P.cells) := by
+  sorry
+
+theorem pooledMatrix_encoding_polynomial :
+    ∃ C : ℕ, ∀ s : List Z3, (formulaCode (pooledMatrix s)).length ≤
+      C*((voxelsCode s).length+1)^78336 := by
+  sorry
+
+theorem recognition_of_frame_feasibility (decision : FrameFeasibilityDecision)
+    (writer : PolynomialWriter voxelsCode (fun s => formulaCode (pooledMatrix s))) :
+    PolynomialIsohedralRecognition := by
   sorry
 
 end IsohedralPolycube.Search.Projection

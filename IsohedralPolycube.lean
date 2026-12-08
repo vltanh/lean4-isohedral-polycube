@@ -8,4 +8,9 @@ public import IsohedralPolycube.BinaryCompiler
 public import IsohedralPolycube.PointElimination
 public import IsohedralPolycube.VoxelTapeReader
 public import IsohedralPolycube.CoefficientTable
-public import IsohedralPolycube.ProjectionSize
+public import IsohedralPolycube.RecordCompiler
+public import IsohedralPolycube.FrameFeasibility
+public import IsohedralPolycube.SturmQuery
+public import IsohedralPolycube.IntegerFeasibility
+public import IsohedralPolycube.SymbolicCompiler
+public import IsohedralPolycube.MarkedCopies

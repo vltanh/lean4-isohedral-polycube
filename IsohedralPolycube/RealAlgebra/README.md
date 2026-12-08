@@ -1,0 +1,5 @@
+# Signed remainder sequences
+
+The Sturm–Tarski proof uses the Apache-2.0 source from Tau Ceti at commit `ebf906d86e5a6c030784e2bb5953412b0f166b8d`. The local copies are Tarski, SignedRemainders, Sum, Local, Sequence, Jumps, Signs, RootSigns and SignVariations. EuclideanSequence comes from Mathlib at commit `516d31250e96c4e8e76888c3d8e2e43a9642b9ee`. Both projects’ copyright and author notices are retained in the individual files. [Tau Ceti](https://github.com/TauCetiProject/TauCeti/tree/ebf906d86e5a6c030784e2bb5953412b0f166b8d/TauCeti/Algebra/Polynomial/Sturm) · [Mathlib sequence](https://github.com/leanprover-community/mathlib4/blob/516d31250e96c4e8e76888c3d8e2e43a9642b9ee/Mathlib/Algebra/Polynomial/Sturm/Sequence.lean) · [Apache-2.0 license](../../LICENSE)
+
+Imports point to the local sources. The interval-sign hypothesis in the original real-closed-field argument is specialized to the intermediate value theorem for real polynomials. IntervalSigns supplies this property from the project's existing Mathlib dependency. The adaptation and its use by the polycube formalization are uncompiled.

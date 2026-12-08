@@ -366,7 +366,7 @@ def MatrixTests (s : List Z3) (q : ℕ) (v : ℕ → ℝ) : Prop :=
   (allF (List.range q) (rigidTest s.length)).TrueAt v ∧
   (latticeTest q (shifts (200000*s.length))).TrueAt v
 
-private theorem exists_block (xs : List ℕ) (f : Formula) (v : ℕ → ℝ) :
+theorem exists_block (xs : List ℕ) (f : Formula) (v : ℕ → ℝ) :
     (xs.foldr Formula.ex f).TrueAt v ↔
       ∃ w : ℕ → ℝ, (∀ k ∉ xs, w k = v k) ∧ f.TrueAt w := by
   induction xs generalizing v with

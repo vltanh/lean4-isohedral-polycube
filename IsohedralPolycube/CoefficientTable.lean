@@ -1,6 +1,7 @@
 module
 
 public import IsohedralPolycube.VoxelTapeReader
+public import IsohedralPolycube.ShortDivision
 
 @[expose] public section
 
@@ -26,7 +27,8 @@ theorem addRows_correct (s : List Z3) (acc : Z3) (j : Axis) :
 reduced rational by an integer preserves its positive denominator. -/
 def centers (s : List Z3) : Axis → ℚ :=
   let t := addRows s 0
-  ![mkRat (t 0) s.length, mkRat (t 1) s.length, mkRat (t 2) s.length]
+  ![ShortDivision.rational (t 0) s.length, ShortDivision.rational (t 1) s.length,
+    ShortDivision.rational (t 2) s.length]
 
 theorem centers_correct (s : List Z3) (j : Axis) : centers s j = centroidCoordinate s j := by
   have castSum (i : Axis) : (((s.map fun z => z i).sum : ℤ) : ℚ) =
@@ -34,7 +36,7 @@ theorem centers_correct (s : List Z3) (j : Axis) : centers s j = centroidCoordin
     induction s with
     | nil => rfl
     | cons a as ih => simp [ih]
-  fin_cases j <;> simp [centers,addRows_correct,Rat.mkRat_eq_div,centroidCoordinate,castSum]
+  fin_cases j <;> simp [centers,ShortDivision.rational_correct,addRows_correct,Rat.mkRat_eq_div,centroidCoordinate,castSum]
 
 /-- Store each shifted coordinate as its canonical signed numerator and
 positive denominator. No per-voxel gcd or rational subtraction is used. -/

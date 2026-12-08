@@ -51,7 +51,10 @@ sources:
     id: "https://www.unige.ch/~bucherka/Affine/pdfAffine/BuserBieberbach.pdf"
     location: "Section 3, Theorem I"
     note: "The geometric commutator proof is specialized to dimension three in the formalization."
-related_formalizations: []
+related_formalizations:
+  - title: "Tau Ceti polynomial Sturm–Tarski theorem"
+    id: "https://github.com/TauCetiProject/TauCeti/tree/ebf906d86e5a6c030784e2bb5953412b0f166b8d/TauCeti/Algebra/Polynomial/Sturm"
+
 status:
   scope: >-
     The solution includes exact bounded-crystal equivalence, a proper cocompact
@@ -85,6 +88,8 @@ review:
 alignment:
   namespace: "IsohedralPolycube"
   statements:
+    - {source: "One integer-polynomial matrix in 594 frame coordinates", lean: "IsohedralPolycube.Search.Projection.integer_feasibility_iff_isohedral", module: "Solution", status: "uncompiled draft"}
+    - {source: "Polynomial bit length of the entire pooled matrix", lean: "IsohedralPolycube.Search.Projection.pooledMatrix_encoding_polynomial", module: "Solution", status: "uncompiled draft"}
     - {source: "Existential frame recognition after eliminating local spatial points", lean: "IsohedralPolycube.Search.Projection.existentialSentence_iff_isohedral", module: "Solution", status: "uncompiled draft"}
     - {source: "Polynomial bound on comparisons in the projected matrix", lean: "IsohedralPolycube.Search.Projection.frameMatrix_atom_bound", module: "Solution", status: "uncompiled draft"}
     - {source: "Extraction of a bounded crystal from an arbitrary tiling", lean: "IsohedralPolycube.frameExtraction", module: "Solution", status: "uncompiled draft"}

@@ -1,6 +1,6 @@
 name = "IsohedralPolycube"
 version = "0.1.0"
-defaultTargets = ["IsohedralPolycube", "Challenge", "EncodingChallenge", "RecognitionChallenge", "Solution"]
+defaultTargets = ["IsohedralPolycube", "Challenge", "EncodingChallenge", "RecognitionChallenge", "FeasibilityChallenge", "Solution"]
 
 [[require]]
 name = "mathlib"
@@ -21,3 +21,6 @@ name = "EncodingChallenge"
 
 [[lean_lib]]
 name = "RecognitionChallenge"
+
+[[lean_lib]]
+name = "FeasibilityChallenge"

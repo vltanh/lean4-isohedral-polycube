@@ -322,3 +322,546 @@ theorem voxelsCode_injective : Function.Injective voxelsCode := by
   sorry
 
 end IsohedralPolycube
+
+namespace IsohedralPolycube
+
+inductive Op (n : ℕ) where
+  | halt (answer : Bool)
+  | step (next : Fin (n+1)) (symbol : Option Bool) (right : Bool)
+
+structure Machine where
+  n : ℕ
+  rule : Fin (n+1) → Option Bool → Op n
+
+structure Tape where
+  left : List (Option Bool)
+  here : Option Bool
+  right : List (Option Bool)
+
+def Tape.move (t : Tape) (sym : Option Bool) (right : Bool) : Tape :=
+  if right then ⟨sym::t.left,t.right.head?.join,t.right.tail⟩
+  else ⟨t.left.tail,t.left.head?.join,sym::t.right⟩
+
+end IsohedralPolycube
+
+namespace IsohedralPolycube
+
+structure Tape.Agrees (x y : Tape) : Prop where
+  leftEq : ∀ i : ℕ, x.left[i]?.join = y.left[i]?.join
+  readEq : x.here = y.here
+  rightEq : ∀ i : ℕ, x.right[i]?.join = y.right[i]?.join
+
+def Tape.input (w : Word) : Tape := ⟨[], w.head?, w.tail.map some⟩
+
+inductive Machine.Writes (m : Machine) : Fin (m.n+1) → Tape → ℕ → Tape → Prop where
+  | stop {s : Fin (m.n+1)} {t : Tape} {b : Bool} (h : m.rule s t.here = .halt b) : m.Writes s t 0 t
+  | step {s : Fin (m.n+1)} {t : Tape} {s' : Fin (m.n+1)} {c : Option Bool}
+      {r : Bool} {k : ℕ} {out : Tape} (h : m.rule s t.here = .step s' c r)
+      (tail : m.Writes s' (t.move c r) k out) : m.Writes s t (k+1) out
+
+end IsohedralPolycube
+
+namespace IsohedralPolycube.FieldTape
+
+open Search
+
+inductive Event where
+  | bit (value : Bool)
+  | number (digits : Word)
+  deriving DecidableEq
+
+def Event.render : Event → Word
+  | .bit b => [b]
+  | .number ds => List.replicate ds.length true ++ false :: ds
+
+def pairs (xs : Word) : Word := xs.flatMap fun b => [false,b]
+
+def Event.source : Event → Word
+  | .bit b => [false,b]
+  | .number ds => [true,false] ++ pairs ds.reverse ++ [true,true]
+
+def source (events : List Event) : Word := events.reverse.flatMap Event.source
+
+def rendered (events : List Event) : Word := events.flatMap Event.render
+
+def termEvents : Term → List Event
+  | .var i => [.bit false,.bit false,.number (bits i)]
+  | .const r => [.bit false,.bit true,.bit (decide (r.num<0)),
+      .number (bits r.num.natAbs),.number (bits r.den)]
+  | .add a b => [.bit true,.bit false] ++ termEvents a ++ termEvents b
+  | .mul a b => [.bit true,.bit true] ++ termEvents a ++ termEvents b
+
+def formulaEvents : Formula → List Event
+  | .bot => [.number (bits 0)]
+  | .eq a b => [.number (bits 1)] ++ termEvents a ++ termEvents b
+  | .le a b => [.number (bits 2)] ++ termEvents a ++ termEvents b
+  | .neg f => [.number (bits 3)] ++ formulaEvents f
+  | .conj a b => [.number (bits 4)] ++ formulaEvents a ++ formulaEvents b
+  | .disj a b => [.number (bits 5)] ++ formulaEvents a ++ formulaEvents b
+  | .ex i f => [.number (bits 6),.number (bits i)] ++ formulaEvents f
+
+def treeTape (f : Formula) : Word := source (formulaEvents f)
+
+end IsohedralPolycube.FieldTape
+
+namespace IsohedralPolycube.VoxelTape
+
+def digits : Word → Word
+  | [] => [true]
+  | b::ds => false :: b :: digits ds
+
+def signed (z : ℤ) : Word := decide (z<0) :: digits (bits z.natAbs)
+
+def coordinates (s : List Z3) : List ℤ := s.flatMap fun z => [z 0,z 1,z 2]
+
+def records (s : List Z3) : Word :=
+  digits (bits s.length) ++ (coordinates s).flatMap signed
+
+end IsohedralPolycube.VoxelTape
+
+namespace IsohedralPolycube.CarryTape
+
+abbrev Column := Bool × Bool
+
+def columns (xs : List Column) : Word := xs.flatMap fun p => [p.1,p.2]
+
+def input (xs : List Column) : Word := columns (xs ++ [(false,false)])
+
+def parity (a b c : Bool) := xor (xor a b) c
+
+def carry (a b c : Bool) := (a && b) || (a && c) || (b && c)
+
+def lowDigits : Bool → List Column → Word
+  | _, [] => []
+  | c, (a,b)::xs => parity a b c :: lowDigits (carry a b c) xs
+
+def result (xs : List Column) : Word := (lowDigits false (xs ++ [(false,false)])).reverse
+
+def digit (b : Bool) : ℕ := if b then 1 else 0
+
+def value : Word → ℕ
+  | [] => 0
+  | b :: bs => digit b + 2*value bs
+
+def align : Word → Word → List Column
+  | [],ys => ys.map fun b => (false,b)
+  | a::as,[] => (a::as).map fun b => (b,false)
+  | a::as,b::bs => (a,b)::align as bs
+
+def operands (p : ℕ × ℕ) : List Column := align (bits p.1) (bits p.2)
+
+theorem adder_quadratic :
+    ∃ m : Machine, ∀ xs : List Column, ∃ k t, k ≤ 6*((input xs).length+1)^2 ∧
+      m.Writes 0 (.input (input xs)) k t ∧ t.Agrees (.input (result xs)) := by
+  sorry
+
+theorem sum_of_operands (p : ℕ × ℕ) :
+    value (result (operands p)).reverse = p.1 + p.2 := by
+  sorry
+
+end IsohedralPolycube.CarryTape
+
+namespace IsohedralPolycube.ShortDivision
+
+open CarryTape
+
+def divide (d : ℕ) : Word → Word × ℕ
+  | [] => ([],0)
+  | b::bs =>
+    let (qs,r) := divide d bs
+    let t := 2*r + digit b
+    if d ≤ t then (true::qs,t-d) else (false::qs,t)
+
+theorem divide_spec (d : ℕ) (hd : 0 < d) (bs : Word) :
+    let (qs,r) := divide d bs
+    qs.length = bs.length ∧ r < d ∧ value bs = d*value qs+r := by
+  sorry
+
+def fields (z : ℤ) (d : ℕ) : ℤ × ℕ :=
+  if d=0 then (0,1) else
+    let w := bits z.natAbs
+    let g := d.gcd (divide d w).2
+    (z.sign * (value (divide g w).1 : ℤ),d/g)
+
+theorem fields_correct (z : ℤ) (d : ℕ) :
+    fields z d = ((mkRat z d).num,(mkRat z d).den) := by
+  sorry
+
+def rational (z : ℤ) (d : ℕ) : ℚ :=
+  ⟨(fields z d).1,(fields z d).2,
+    by rw [fields_correct]; exact (mkRat z d).den_nz,
+    by rw [fields_correct]; exact (mkRat z d).reduced⟩
+
+theorem rational_correct (z : ℤ) (d : ℕ) : rational z d = mkRat z d := by
+  sorry
+
+end IsohedralPolycube.ShortDivision
+
+namespace IsohedralPolycube.CoefficientTable
+
+open Search
+
+def addRows : List Z3 → Z3 → Z3
+  | [], acc => acc
+  | z :: zs, acc => addRows zs ![acc 0 + z 0, acc 1 + z 1, acc 2 + z 2]
+
+def centers (s : List Z3) : Axis → ℚ :=
+  let t := addRows s 0
+  ![ShortDivision.rational (t 0) s.length, ShortDivision.rational (t 1) s.length,
+    ShortDivision.rational (t 2) s.length]
+
+def shift (c : ℚ) (z : ℤ) : ℤ × ℕ := (c.num - z * (c.den : ℤ), c.den)
+
+abbrev Row := Axis → ℤ × ℕ
+
+abbrev Table := List Row
+
+def table (s : List Z3) : Table :=
+  let c := centers s
+  s.map fun z => ![shift (c 0) (z 0),shift (c 1) (z 1),shift (c 2) (z 2)]
+
+def rowWord (t : Row) : Word := axes.flatMap fun j =>
+  VoxelTape.signed (t j).1 ++ VoxelTape.digits (bits (t j).2)
+
+def tableWord (t : Table) : Word := VoxelTape.digits (bits t.length) ++ t.flatMap rowWord
+
+def member (t : Table) (openCube : Bool) (x : Vec) :=
+  anyF t fun r => allF axes fun j =>
+    let y := Term.add (x j) (.const (mkRat (r j).1 (r j).2))
+    if openCube then both (ltF (.const (-1/2)) y) (ltF y (.const (1/2)))
+    else both (.le (.const (-1/2)) y) (.le y (.const (1/2)))
+
+def tile (t : Table) (i : ℕ) (z : Z3) (openCube : Bool) (y : Vec) :=
+  member t openCube (unplace i (subV y (act basisVars (integerV z))))
+
+def cover (t : Table) (q : ℕ) (sh : List Z3) := allPoint (pointStart q)
+  (implies (cellTest (testPoint q)) (anyF (List.range q) fun i =>
+    anyF sh fun z => tile t i z false (testPoint q)))
+
+def pack (t : Table) (q : ℕ) (sh : List Z3) :=
+  allF (List.range q) fun i => allF (List.range q) fun j => allF sh fun z =>
+    if i=j ∧ z=0 then .neg .bot else allPoint (pointStart q)
+      (.neg (both (tile t i 0 true (testPoint q)) (tile t j z true (testPoint q))))
+
+def action (t : Table) (q : ℕ) (sh : List Z3) :=
+  allF (List.range q) fun i => anyF (List.range q).permutations fun π =>
+    allF (List.range q) fun j =>
+      let k := π[j]?.getD 0
+      if k < q then anyF sh fun z => allPoint (pointStart q)
+        (iffF (member t false (unplace j (unplace i (testPoint q))))
+          (tile t k z false (testPoint q)))
+      else .bot
+
+def branch (t : Table) (q : ℕ) : Formula :=
+  let n := t.length
+  let sh := shifts (200000*n)
+  let tests := [eqId inverseVars basisVars, both (frobenius basisVars (1000*n)) (frobenius inverseVars 10),
+    detTest (q*n), baseTest, allF (List.range q) (rigidTest n), cover t q sh,
+    pack t q sh, latticeTest q sh, action t q sh]
+  (List.range (pointStart q)).foldr Formula.ex (allF tests id)
+
+def instantiate (t : Table) := anyF (List.range 48) fun j => branch t (j+1)
+
+theorem shift_correct (c : ℚ) (z : ℤ) :
+    shift c z = ((c-(z:ℚ)).num,(c-(z:ℚ)).den) := by
+  sorry
+
+theorem tableWord_length (s : List Z3) :
+    (tableWord (table s)).length ≤ 1 + 2*(bits s.length).length +
+      3*s.length*(6*(voxelsCode s).length+7) := by
+  sorry
+
+theorem instantiate_correct (s : List Z3) : instantiate (table s) = Search.sentence s := by
+  sorry
+
+end IsohedralPolycube.CoefficientTable
+
+namespace IsohedralPolycube.RecordCompiler
+
+open VoxelTape CoefficientTable
+
+abbrev Reader (A : Type) := Word → Option (A × Word)
+
+def readNat : Reader ℕ
+  | true::rest => some (0,rest)
+  | false::b::xs => do
+    let (n,rest) ← readNat xs
+    return (CarryTape.digit b + 2*n,rest)
+  | _ => none
+
+def readInt : Reader ℤ
+  | [] => none
+  | b::xs => do
+    let (n,rest) ← readNat xs
+    return (if b then -(n:ℤ) else (n:ℤ),rest)
+
+def triple {A : Type} (code : A → Word) (r : Axis → A) : Word :=
+  code (r 0) ++ code (r 1) ++ code (r 2)
+
+def readTriple {A : Type} (read : Reader A) : Reader (Axis → A) := fun w => do
+  let (x,u) ← read w
+  let (y,v) ← read u
+  let (z,rest) ← read v
+  return (![x,y,z],rest)
+
+def readMany {A : Type} (read : Reader A) : ℕ → Reader (List A)
+  | 0,w => some ([],w)
+  | n+1,w => do
+    let (x,u) ← read w
+    let (xs,rest) ← readMany read n u
+    return (x::xs,rest)
+
+def counted {A : Type} (read : Reader A) : Reader (List A) := fun w => do
+  let (n,u) ← readNat w
+  readMany read n u
+
+def readRecords := counted (readTriple readInt)
+
+def field (p : ℤ × ℕ) : Word := signed p.1 ++ digits (bits p.2)
+
+def readField : Reader (ℤ × ℕ) := fun w => do
+  let (a,u) ← readInt w
+  let (b,rest) ← readNat u
+  return ((a,b),rest)
+
+def readTable := counted (readTriple readField)
+
+def prepare (w : Word) : Option Word := do
+  let (s,rest) ← readRecords w
+  if rest.isEmpty then return tableWord (table s) else none
+
+def expand (w : Word) : Option Word := do
+  let (t,rest) ← readTable w
+  if rest.isEmpty then return FieldTape.treeTape (instantiate t) else none
+
+theorem readRecords_prefix (s : List Z3) (suffix : Word) :
+    readRecords (records s ++ suffix) = some (s,suffix) := by
+  sorry
+
+theorem readTable_prefix (t : Table) (suffix : Word) :
+    readTable (tableWord t ++ suffix) = some (t,suffix) := by
+  sorry
+
+theorem prepare_correct (s : List Z3) : prepare (records s) = some (tableWord (table s)) := by
+  sorry
+
+theorem expand_correct (t : Table) : expand (tableWord t) = some (FieldTape.treeTape (instantiate t)) := by
+  sorry
+
+theorem generate_correct (s : List Z3) :
+    (prepare (records s)).bind expand = some (FieldTape.treeTape (Search.sentence s)) := by
+  sorry
+
+theorem generate_output_bound : ∃ C : ℕ, ∀ s : List Z3,
+    (FieldTape.treeTape (instantiate (table s))).length ≤ C*((records s).length+1)^153 := by
+  sorry
+
+end IsohedralPolycube.RecordCompiler
+
+namespace IsohedralPolycube
+
+def PolynomialWriter {A : Type} (input output : A → Word) : Prop :=
+  ∃ (m : Machine) (c k : ℕ), ∀ a, ∃ t out,
+    t ≤ c*((input a).length+1)^k ∧ m.Writes 0 (.input (input a)) t out ∧
+      out.Agrees (.input (output a))
+
+end IsohedralPolycube
+
+namespace IsohedralPolycube.BoundedLoop
+
+def packet {X : Type} (encode : X → Word) : Sum X Word → Word
+  | .inl x => false :: encode x
+  | .inr w => true :: w
+
+inductive Path {X : Type} (encode : X → Word) (next : X → Sum X Word) (room : ℕ) :
+    X → ℕ → Word → Prop where
+  | done {x w} (space : (encode x).length ≤ room) (step : next x = .inr w) : Path encode next room x 1 w
+  | more {x y n w} (space : (encode x).length ≤ room) (step : next x = .inl y)
+      (tail : Path encode next room y n w) : Path encode next room x (n+1) w
+
+theorem polynomialWriter_of_path {A X : Type} (encode : X → Word) (next : X → Sum X Word)
+    (start : A → X) (out : A → Word) (T a R b : ℕ)
+    (writer : PolynomialWriter encode (fun x => packet encode (next x)))
+    (trace : ∀ v, ∃ n ≤ T*((encode (start v)).length+1)^a,
+      Path encode next (R*((encode (start v)).length+1)^b) (start v) n (out v)) :
+    PolynomialWriter (fun v => encode (start v)) out := by
+  sorry
+
+end IsohedralPolycube.BoundedLoop
+
+namespace IsohedralPolycube
+
+theorem PolynomialWriter.comp {A : Type} {p q r : A → Word}
+    (first : PolynomialWriter p q) (second : PolynomialWriter q r) : PolynomialWriter p r := by
+  sorry
+
+end IsohedralPolycube
+
+namespace IsohedralPolycube.SweepMachine
+
+structure Edit (Q : Type) where
+  state : Q
+  first : Option Bool
+  second : Option Bool
+
+abbrev Program (Q : Type) := Q → Bool → Edit Q
+
+def sweep {Q : Type} (p : Program Q) : Q → Word → Word
+  | _,[] => []
+  | q,b::bs =>
+    let a := p q b
+    a.first.toList ++ a.second.toList ++ sweep p a.state bs
+
+theorem sweep_writer {Q} [Fintype Q] (p : Program Q) (q : Q) :
+    PolynomialWriter (id : Word → Word) (sweep p q) := by
+  sorry
+
+theorem bounded_program {A X Q : Type} [Fintype Q] (p : Program Q) (q : Q)
+    (encode : X → Word) (next : X → Sum X Word)
+    (initial : A → X) (out : A → Word) (T a R b : ℕ)
+    (instruction : ∀ x, sweep p q (encode x) = BoundedLoop.packet encode (next x))
+    (trace : ∀ v, ∃ n ≤ T*((encode (initial v)).length+1)^a,
+      BoundedLoop.Path encode next (R*((encode (initial v)).length+1)^b) (initial v) n (out v)) :
+    PolynomialWriter (fun v => encode (initial v)) out := by
+  sorry
+
+end IsohedralPolycube.SweepMachine
+
+namespace IsohedralPolycube.ColumnSum
+
+open CarryTape
+
+structure Bank where
+  extra : ℕ
+  planes : List Word
+  widthEq : ∀ w ∈ planes, w.length = extra+1
+
+def encode (b : Bank) :=
+  List.replicate (b.extra+1) true ++ false :: b.planes.flatMap VoxelTape.digits
+
+def weight : List Word → ℕ
+  | [] => 0
+  | w::ws => (w.map digit).sum + 2*weight ws
+
+def planes : ℕ → List Word → List Word
+  | 0,_ => []
+  | n+1,ws => (ws.map fun w => w.head?.getD false) :: planes n (ws.map List.tail)
+
+theorem planes_size (n : ℕ) (ws : List Word) :
+    (planes n ws).length = n ∧ ∀ p ∈ planes n ws, p.length = ws.length := by
+  sorry
+
+def operands (n : ℕ) (z : ℕ) (zs : List ℕ) : Bank :=
+  let ws := (z::zs).map bits
+  ⟨zs.length,planes n ws,fun p hp => by simpa [ws] using (planes_size n ws).2 p hp⟩
+
+theorem multiAdd_correct_writer :
+    ∃ (m : Machine) (C d : ℕ), ∀ b : Bank, ∃ k v w, k ≤ C*((encode b).length+1)^d ∧
+      m.Writes 0 (.input (encode b)) k v ∧ v.Agrees (.input w) ∧
+      w.length=b.planes.length ∧ value w=weight b.planes % 2^b.planes.length := by
+  sorry
+
+end IsohedralPolycube.ColumnSum
+
+namespace IsohedralPolycube.CentroidBanks
+
+open ColumnSum CarryTape
+
+def part (negative : Bool) (z : ℤ) : ℕ := (if negative then -z else z).toNat
+
+def inputs (s : List Z3) (j : Axis) (neg : Bool) := s.map fun a => part neg (a j)
+
+def width (s : List Z3) := 2*(voxelsCode s).length+1
+
+def bank (s : List Z3) (j : Axis) (negative : Bool) : Bank :=
+  ColumnSum.operands (width s) 0 (inputs s j negative)
+
+theorem bank_size (s : List Z3) (j : Axis) (neg : Bool) :
+    (encode (bank s j neg)).length ≤ 10*((voxelsCode s).length+1)^2 := by
+  sorry
+
+theorem centroid_adder :
+    ∃ (m : Machine) (C d : ℕ), ∀ (s : List Z3) (j : Axis) (neg : Bool),
+      ∃ k v w, k ≤ C*((voxelsCode s).length+1)^d ∧
+        m.Writes 0 (.input (encode (bank s j neg))) k v ∧
+        v.Agrees (.input w) ∧ value w = (inputs s j neg).sum := by
+  sorry
+
+end IsohedralPolycube.CentroidBanks
+
+namespace IsohedralPolycube.SymbolSweep
+
+noncomputable def glyph {A : Type} [Fintype A] (a : A) : Word :=
+  List.replicate ((Fintype.equivFin A) a).val true ++ [false]
+
+noncomputable def encode {A : Type} [Fintype A] (as : List A) : Word := as.flatMap glyph
+
+end IsohedralPolycube.SymbolSweep
+
+namespace IsohedralPolycube.MarkedCopies
+
+open SymbolSweep
+
+inductive Mark (A : Type) where
+  | boundary
+  | data (a : A) (here : Bool)
+  deriving Fintype
+
+def block {A} (left : List A) (a : A) (right : List A) : List (Mark A) :=
+  .boundary :: left.map (fun x => .data x false) ++ .data a true :: right.map (fun x => .data x false)
+
+def blocksFrom {A} (left : List A) : List A → List (Mark A)
+  | [] => []
+  | a::right => block left a right ++ blocksFrom (left++[a]) right
+termination_by right => right.length
+
+def copies {A} (xs : List A) := blocksFrom [] xs
+
+theorem marked_writer {A : Type} [Fintype A] :
+    PolynomialWriter (encode : List A → Word) (fun xs => encode (copies xs)) := by
+  sorry
+
+end IsohedralPolycube.MarkedCopies
+
+namespace IsohedralPolycube.SymbolicCompiler
+
+open Search
+
+structure Position where
+  prefix : List Unit
+  radius : List Unit
+  deriving DecidableEq
+
+def Position.value (p : Position) : ℤ := (p.prefix.length:ℤ) - p.radius.length
+
+def positions {A} (k : ℕ) (xs : List A) : List Position :=
+  let marks := xs.flatMap fun _ => List.replicate k ()
+  (marks++marks).inits.map fun before => ⟨before,marks⟩
+
+abbrev Shift := Axis → Position
+
+def located (z : Shift) : Z3 := fun j => (z j).value
+
+def allShifts {A} (k : ℕ) (xs : List A) : List Shift :=
+  let p := positions k xs
+  p.flatMap fun a => p.flatMap fun b => p.map fun c => ![a,b,c]
+
+def atCenter (z : Shift) : Bool :=
+  ((z 0).prefix == (z 0).radius) && ((z 1).prefix == (z 1).radius) && ((z 2).prefix == (z 2).radius)
+
+theorem reciprocal_fields (n : ℕ) (h : 0<n) :
+    (1/(n:ℚ)).num = 1 ∧ (1/(n:ℚ)).den = n := by
+  sorry
+
+theorem positions_values {A} (k : ℕ) (xs : List A) :
+    (positions k xs).map Position.value = boundedIntegers (k*xs.length) := by
+  sorry
+
+theorem allShifts_values {A} (k : ℕ) (xs : List A) :
+    (allShifts k xs).map located = shifts (k*xs.length) := by
+  sorry
+
+theorem atCenter_spec (z : Shift) : atCenter z = true ↔ located z = 0 := by
+  sorry
+
+end IsohedralPolycube.SymbolicCompiler

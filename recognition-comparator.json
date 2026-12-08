@@ -31,7 +31,11 @@
     "IsohedralPolycube.Search.Projection.frameMatrix_quantifier_free",
     "IsohedralPolycube.Search.Projection.frame_variable_bound",
     "IsohedralPolycube.Search.Projection.existentialSentence_iff_isohedral",
-    "IsohedralPolycube.Search.Projection.frameMatrix_atom_bound"
+    "IsohedralPolycube.Search.Projection.frameMatrix_atom_bound",
+    "IsohedralPolycube.Search.Projection.pooledMatrix_quantifier_free",
+    "IsohedralPolycube.Search.Projection.pooledMatrix_iff_isohedral",
+    "IsohedralPolycube.Search.Projection.pooledMatrix_encoding_polynomial",
+    "IsohedralPolycube.Search.Projection.recognition_of_frame_feasibility"
   ],
   "definition_names": [],
   "permitted_axioms": [

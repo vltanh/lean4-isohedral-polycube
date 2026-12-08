@@ -152,7 +152,7 @@ private theorem mid_value (a b : Fraction) (p v : ℕ → ℝ) (ha : a.Live p) (
   norm_num1 <;> field_simp [hn,hm] <;> ring
 
 def samples (rs : List Fraction) : List Fraction :=
-  [origin] ++ rs ++ rs.map (fun a => shift a (-1)) ++ rs.map (fun a => shift a 1) ++
+  ((([origin] ++ rs) ++ rs.map (fun a => shift a (-1))) ++ rs.map (fun a => shift a 1)) ++
     rs.flatMap (fun a => rs.map (mid a))
 
 private theorem exists_sample (rs : List Fraction) (p v : ℕ → ℝ) (x : ℝ) :

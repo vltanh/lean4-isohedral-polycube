@@ -217,6 +217,55 @@ theorem binaryPolytime_precompose {A B : Type} (input : A → Word) (code : B �
   change m.run fuel 0 (.input (code (f a))) = some b at htest
   exact run_more (combined_time _ _ _ _ _ _ _ ht outBound) (joined.trans htest)
 
+/-- Move an entire writer execution to a tape with the same contents and
+head. The concrete output may differ only in its stored blank padding. -/
+theorem Machine.Writes.agrees {m : Machine} {s t k out} (h : m.Writes s t k out)
+    (u : Tape) (start : u.Agrees t) : ∃ v, m.Writes s u k v ∧ v.Agrees out := by
+  induction h generalizing u with
+  | @stop s t b he => exact ⟨u,.stop (by rw [start.readEq,he]),start⟩
+  | @step s t s' c r k out he tail ih =>
+    obtain ⟨v,hv,good⟩ := ih (u.move c r) (start.move c r)
+    exact ⟨v,.step (by rw [start.readEq,he]) hv,good⟩
+
+private theorem right_writes (a b : Machine) {s t k out} (h : b.Writes s t k out) :
+    (a.thenRun b).Writes (rightState a b s) t k out := by
+  induction h with
+  | stop h => exact .stop (by rw [right_rule,h]; rfl)
+  | step h tail ih => exact .step (by rw [right_rule,h]; rfl) ih
+
+private theorem join_writes {a b : Machine} {s t k out} (h : a.Writes s t k out)
+    {j v} (h₂ : b.Writes 0 out j v) :
+    (a.thenRun b).Writes (leftState a b s) t (k+j) v := by
+  induction h with
+  | @stop s t b₁ h =>
+    rw [Nat.zero_add]
+    cases h₂ with
+    | stop h₂ => exact .stop (by rw [left_rule,h,h₂]; rfl)
+    | step h₂ tail => exact .step (by rw [left_rule,h,h₂]; rfl) (right_writes _ _ tail)
+  | @step s t s' c r k out he tail ih =>
+    rw [Nat.succ_add]
+    exact .step (by rw [left_rule,he]) (ih h₂)
+
+/-- Functional composition of two writers in the original binary model.
+The machines share the tape. There is no copying or padding overhead at
+handoff, and the output length bound follows from the first trajectory. -/
+theorem PolynomialWriter.comp {A : Type} {p q r : A → Word}
+    (first : PolynomialWriter p q) (second : PolynomialWriter q r) : PolynomialWriter p r := by
+  obtain ⟨u,C,a,hu⟩ := first
+  obtain ⟨v,D,b,hv⟩ := second
+  refine ⟨u.thenRun v,C+D*(C+2)^b,a+(a+1)*b+1,fun x => ?_⟩
+  obtain ⟨k,t,hk,ht,ha⟩ := hu x
+  obtain ⟨j,z,hj,hz,hres⟩ := hv x
+  obtain ⟨out,hout,heq⟩ := hz.agrees t ha
+  have size : (q x).length ≤ (p x).length+1+k :=
+    (length_le_span ha).trans (ht.span_le.trans (Nat.add_le_add_right (span_input _) _))
+  have hjoin := join_writes ht hout
+  have start : leftState u v 0 = 0 := Fin.ext rfl
+  rw [start] at hjoin
+  exact ⟨k+j,out,(Nat.add_le_add_left hj _).trans (combined_time _ _ _ _ _ _ _ hk size),hjoin,
+    fun i => (heq.leftEq i).trans (hres.leftEq i),heq.readEq.trans hres.readEq,
+    fun i => (heq.rightEq i).trans (hres.rightEq i)⟩
+
 /-- The original higher-order compiler obligation follows from one concrete
 writer for the specified syntax and bit encoding. -/
 theorem compilerBound_of_writer

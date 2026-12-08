@@ -118,7 +118,7 @@ private theorem projection_bound (f : Formula) (d h : ℕ) (hf : f.depth ≤ h) 
       have e : exponent (h+1) = exponent h * 4 := by simp [exponent,pow_succ]; ring
       simpa only [weight,e,pow_mul,B] using major.trans budget
 
-private theorem branch_bits (s : List Z3) (j : ℕ) (hj : j ∈ List.range 48) :
+theorem branch_bits (s : List Z3) (j : ℕ) (hj : j ∈ List.range 48) :
     (formulaCode (allF (tests s (j+1)) id)).length ≤ (formulaCode (sentence s)).length := by
   have prefix (xs : List ℕ) (f : Formula) : (formulaCode f).length ≤
       (formulaCode (xs.foldr Formula.ex f)).length := by
