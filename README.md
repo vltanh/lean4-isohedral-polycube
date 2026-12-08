@@ -33,6 +33,9 @@ A positive result gives the exact period vectors, the placement of each tile
 representative, and the symmetries that map between them.
 [Build requirements and witness format](cpp/README.md)
 
+A polycube with a square through-hole also tiles. Each copy fills the other's
+hole with a peg. [Illustrated example](cpp/README.md#a-polycube-with-a-through-hole)
+
 ## Definitions
 
 A `Polycube` is a nonempty finite set of integer voxel centres connected through shared

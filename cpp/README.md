@@ -58,6 +58,22 @@ centres fill $\{0,1\}^3$. The half-turn exchanges the copies, and the period
 vectors repeat that cell throughout space.
 [Example input](examples/skew-tetracube.json) · [Tiling illustration](../docs/figures/polycube-tiling.png)
 
+## A polycube with a through-hole
+
+This tile has a square tunnel through its ring. A half-turn of the tile puts
+a peg from each copy into the other's hole. Together they fill
+a $4\times3\times2$ brick. In the input centre coordinates, the half-turn is
+$(x,y,z)\mapsto(3-x,y,1-z)$. It exchanges the copies and preserves the lattice
+with periods $(4,0,0)$, $(0,3,0)$ and $(0,0,2)$, so the tiling is isohedral.
+
+![A polycube with a square tunnel, the two layers marking where the pegs fit, and the assembled brick.](../docs/figures/polycube-with-hole.png)
+
+```sh
+cpp/isohedral-polycube cpp/examples/polycube-with-hole.json
+```
+
+[Example input](examples/polycube-with-hole.json) · [Figure source](../docs/figures/polycube-with-hole.py)
+
 ## Search
 
 The solver first checks for a sealed unit cavity, boxes filled by a tile or

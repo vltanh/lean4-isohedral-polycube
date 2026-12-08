@@ -96,6 +96,12 @@ check_grid_witness(skew, result)
 assert matrix(result["basis"]) == ((2, 0, 0), (0, 2, 0), (0, 0, 2))
 assert matrix(result["representatives"][1]["orientation"]) == ((-1, 0, 0), (0, -1, 0), (0, 0, 1))
 
+ring = json.loads((HERE / "examples/polycube-with-hole.json").read_text())
+result = solve(ring)
+check_grid_witness(ring, result)
+assert matrix(result["basis"]) == ((4, 0, 0), (0, 3, 0), (0, 0, 2))
+assert matrix(result["representatives"][1]["orientation"]) == ((-1, 0, 0), (0, 1, 0), (0, 0, -1))
+
 ell = [[0, 0, 0], [1, 0, 0], [0, 1, 0]]
 check_grid_witness(ell, solve(ell))
 far_from_origin = [[10**40, -10**40, -1], [10**40, -10**40, 0]]
