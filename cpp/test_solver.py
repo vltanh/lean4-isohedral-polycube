@@ -104,19 +104,60 @@ assert matrix(result["representatives"][1]["orientation"]) == ((-1, 0, 0), (0, 1
 thick_ring = [(x, y, 2 * z + i) for x, y, z in ring for i in range(2)]
 check_grid_witness(thick_ring, solve(thick_ring))
 
-corner_code = json.loads((HERE / "examples/corner-code.json").read_text())
-check_grid_witness(corner_code, solve(corner_code))
-assert {(x % 2, y, z) for x, y, z in corner_code} == set(product(range(2), range(13), range(13)))
-raised = {(y, z) for x, y, z in corner_code if x == 2}
-assert raised & set(product((0, 12), repeat=2)) == {(0, 0)}
-edges = (
-    [(i, 0) for i in range(1, 12)],
-    [(12, i) for i in range(1, 12)],
-    [(i, 12) for i in range(11, 0, -1)],
-    [(0, i) for i in range(11, 0, -1)],
-)
-assert [tuple(len(list(run)) for present, run in groupby(spot in raised for spot in edge) if present)
-        for edge in edges] == [(1, 1, 1, 3), (1, 3, 1, 1), (3,), (1, 3)]
+star = json.loads((HERE / "examples/star.json").read_text())
+result = solve(star)
+check_grid_witness(star, result)
+assert {(x - 2 * y - 3 * z) % 7 for x, y, z in star} == set(range(7))
+
+clipped = set(map(tuple, json.loads((HERE / "examples/clipped-cube.json").read_text())))
+assert clipped == {c for c in product((-1, 0, 1), repeat=3) if 0 in c}
+targets = {(-1, -2, 0), (0, -2, -1), (0, -2, 0), (0, -2, 1),
+           (1, -2, 0), (1, -1, -1), (1, -1, 1), (2, -1, 0)}
+placements = {}
+for point in targets:
+    positions = [{add(voxel, subtract(point, at)) for voxel in clipped} for at in clipped]
+    placements[point] = [tile for tile in positions if tile.isdisjoint(clipped)]
+
+
+def cover_grid_points(remaining, occupied):
+    if not remaining:
+        return True
+    choices = min(([tile for tile in placements[point] if tile.isdisjoint(occupied)]
+                   for point in remaining), key=len)
+    return any(cover_grid_points(remaining - tile, occupied | tile) for tile in choices)
+
+
+assert not cover_grid_points(targets, clipped)
+
+twist = json.loads((HERE / "examples/quarter-turn-code.json").read_text())
+result = solve(twist)
+check_grid_witness(twist, result)
+assert matrix(result["basis"]) == ((4, 0, 0), (0, 4, 0), (0, 0, 30))
+assert matrix(result["representatives"][1]["orientation"]) == ((0, -1, 0), (1, 0, 0), (0, 0, 1))
+slices = [{(x, y) for x, y, z in twist if z == layer} for layer in range(30)]
+lengths = [len(list(run)) for shape, run in groupby(slices)
+           if all(len({point[axis] for point in shape}) == 2 for axis in range(2))]
+assert lengths[0] > lengths[-1]
+assert [6 * (a - 1) + b - 1 for a, b in zip(lengths[::2], lengths[1::2])] == [22, 12, 20, 1]
+
+# Each vertical segment joins voxel vertices or their midpoints in the hull.
+levels = {point: [] for point in product(range(5), repeat=2)}
+for x, y, z in twist:
+    for i, j in product(range(2), repeat=2):
+        levels[x + i, y + j].extend((z, z + 1))
+heights = {}
+for x, y in levels:
+    pairs = [(a, levels[2 * x - u, 2 * y - v]) for (u, v), a in levels.items()
+             if (2 * x - u, 2 * y - v) in levels]
+    lower = min(Fraction(min(a) + min(b), 2) for a, b in pairs)
+    upper = max(Fraction(max(a) + max(b), 2) for a, b in pairs)
+    heights[x, y] = upper - lower
+box_volume_lower_bound = 0
+for x, y in product(range(4), repeat=2):
+    a, b, c, d = (heights[x, y], heights[x + 1, y], heights[x + 1, y + 1], heights[x, y + 1])
+    # Each triangle contributes its area times the mean of its vertex heights.
+    box_volume_lower_bound += (a + b + c + d + max(a + c, b + d)) / 6
+assert box_volume_lower_bound == Fraction(1181, 3) > 3 * len(twist)
 
 ell = [[0, 0, 0], [1, 0, 0], [0, 1, 0]]
 check_grid_witness(ell, solve(ell))
@@ -128,10 +169,15 @@ assert solve(shell) == {"status": "no", "reason": "enclosed unit cavity"}
 shell_with_arms = shell + [tuple(k if j == axis else 2 for j in range(3))
                            for axis in range(3) for k in range(3, 20)]
 assert solve(shell_with_arms) == {"status": "no", "reason": "enclosed unit cavity"}
-large_shell = json.loads((HERE / "examples/large-cavity.json").read_text())
+large_shell = [cell for cell in product(range(10), repeat=3) if any(i in (0, 9) for i in cell)]
 assert solve(large_shell) == {
     "status": "no",
     "reason": "enclosed cavity volume 512 leaves remainder 24 modulo tile volume 488",
+}
+pipe = json.loads((HERE / "examples/square-pipe.json").read_text())
+assert solve(pipe) == {
+    "status": "no",
+    "reason": "unit-width tunnel forces a voxel neighbor into its wall",
 }
 assert solve([[0, 0, 0], [1, 0, 0]], "--real-only")["status"] == "yes"
 assert solve(shell, "--real-only", "--timeout-ms", "1", code=2)["status"] == "unknown"

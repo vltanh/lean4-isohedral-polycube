@@ -193,17 +193,57 @@ std::optional<Integer> incompatible_cavity(const Polycube& tile, const Cell& ext
     return std::nullopt;
 }
 
+bool has_tunnel_obstruction(const Polycube& tile, const Cell& extents, Clock::time_point deadline) {
+    if (*std::min_element(extents.begin(), extents.end()) < 3 ||
+        *std::max_element(extents.begin(), extents.end()) < 4) return false;
+    for (const auto& cell : tile.cells) {
+        check_time(deadline);
+        int axes = 0;
+        for (int axis = 0; axis < 3; ++axis) {
+            axes += tile.cells.count(add(cell, directions[2 * axis])) ||
+                    tile.cells.count(add(cell, directions[2 * axis + 1]));
+        }
+        if (axes < 2) return false;
+    }
+
+    // Four unit sections force any cube covering the tunnel midpoint to lie
+    // in its unit square cross-section. A transverse neighbor then hits a wall.
+    for (const auto& wall : tile.cells) {
+        check_time(deadline);
+        for (int side = 0; side < 6; ++side) {
+            const auto start = add(wall, directions[side]);
+            if (tile.cells.count(start)) continue;
+            for (int axis = 0; axis < 3; ++axis) {
+                if (side / 2 == axis || start[axis] + 3 >= extents[axis]) continue;
+                auto section = start;
+                int length = 0;
+                for (; length < 4; ++length, ++section[axis]) {
+                    if (tile.cells.count(section)) break;
+                    bool walls = true;
+                    for (int i = 0; i < 6; ++i) {
+                        if (i / 2 != axis) walls &= tile.cells.count(add(section, directions[i])) != 0;
+                    }
+                    if (!walls) break;
+                }
+                if (length == 4) return true;
+            }
+        }
+    }
+    return false;
+}
+
 std::optional<Witness> box_tiling(const Polycube& tile, const Cell& extents, Clock::time_point deadline) {
     const auto n = static_cast<Integer>(tile.cells.size());
-    const auto volume = box_volume(extents, 2 * n);
-    if (!volume) return std::nullopt;
+    // The order of a signed permutation of three axes is at most six.
+    const auto volume = box_volume(extents, 6 * n);
+    if (!volume || *volume % n != 0) return std::nullopt;
+    const auto copies = static_cast<int>(*volume / n);
     IntMatrix basis{};
     for (int i = 0; i < 3; ++i) basis[i][i] = extents[i];
     const Vec<std::string> zero{"0", "0", "0"};
     auto base = base_placement();
     base.tile_action.push_back({0, zero});
-    if (*volume == n) return Witness{strings(basis), {base}};
-    if (*volume != 2 * n) return std::nullopt;
+    if (copies == 1) return Witness{strings(basis), {base}};
 
     auto symmetries = signed_permutations();
     const IntMatrix half_turn{{{-1, 0, 0}, {0, -1, 0}, {0, 0, 1}}};
@@ -223,22 +263,49 @@ std::optional<Witness> box_tiling(const Polycube& tile, const Cell& extents, Clo
             preserves_box = preserves_box && extents[i] == extents[j];
         }
         if (!preserves_box) continue;
-        const bool disjoint = std::none_of(tile.cells.begin(), tile.cells.end(), [&](const Cell& cell) {
-            Cell image{};
-            for (int i = 0; i < 3; ++i) image[i] = signs[i] * cell[axes[i]] + translation[i];
-            return tile.cells.count(image) != 0;
-        });
-        if (!disjoint) continue;
 
-        Vec<std::string> offset{};
-        for (int i = 0; i < 3; ++i) {
-            mpq_class component = static_cast<long>(signs[i]) * tile.local_centroid[axes[i]]
-                + static_cast<long>(translation[i]) - tile.local_centroid[i];
-            offset[i] = component.get_str();
+        std::set<Cell> occupied = tile.cells;
+        std::vector<Cell> image(tile.cells.begin(), tile.cells.end());
+        IntMatrix power = identity;
+        Cell displacement{};
+        Witness witness{strings(basis), {}};
+        for (int copy = 0; copy < copies; ++copy) {
+            check_time(deadline);
+            if (copy != 0) {
+                const auto pack = std::all_of(image.begin(), image.end(), [&](const Cell& cell) {
+                    return occupied.insert(cell).second;
+                });
+                if (!pack) break;
+            }
+
+            Vec<std::string> offset{};
+            for (int i = 0; i < 3; ++i) {
+                mpq_class component = static_cast<long>(displacement[i]) - tile.local_centroid[i];
+                for (int j = 0; j < 3; ++j) {
+                    component += static_cast<long>(power[i][j]) * tile.local_centroid[j];
+                }
+                offset[i] = component.get_str();
+            }
+            Placement placement{strings(power), offset, strings(power), {}};
+            for (int j = 0; j < copies; ++j) placement.tile_action.push_back({(copy + j) % copies, zero});
+            witness.placements.push_back(std::move(placement));
+            // A disjoint orbit filling the box is permuted by its generating symmetry.
+            if (copy + 1 == copies) return witness;
+
+            IntMatrix next_power{};
+            Cell next_displacement{};
+            for (int i = 0; i < 3; ++i) {
+                next_displacement[i] = signs[i] * displacement[axes[i]] + translation[i];
+                for (int j = 0; j < 3; ++j) next_power[i][j] = signs[i] * power[axes[i]][j];
+            }
+            power = next_power;
+            displacement = next_displacement;
+            for (auto& cell : image) {
+                Cell next{};
+                for (int i = 0; i < 3; ++i) next[i] = signs[i] * cell[axes[i]] + translation[i];
+                cell = next;
+            }
         }
-        base.tile_action.push_back({1, zero});
-        Placement other{strings(symmetry), offset, strings(symmetry), {{1, zero}, {0, zero}}};
-        return Witness{strings(basis), {base, other}};
     }
     return std::nullopt;
 }
@@ -286,13 +353,16 @@ Result recognize(const Polycube& tile, Clock::time_point deadline, bool real_onl
     try {
         if (!real_only) {
             const auto extents = box_extents(tile);
+            if (auto witness = box_tiling(tile, extents, deadline)) return {"yes", "", std::move(*witness)};
             if (const auto size = incompatible_cavity(tile, extents, deadline)) {
                 if (*size == 1) return {"no", "enclosed unit cavity"};
                 const auto n = static_cast<Integer>(tile.cells.size());
                 return {"no", "enclosed cavity volume " + std::to_string(*size) + " leaves remainder " +
                         std::to_string(*size % n) + " modulo tile volume " + std::to_string(n)};
             }
-            if (auto witness = box_tiling(tile, extents, deadline)) return {"yes", "", std::move(*witness)};
+            if (has_tunnel_obstruction(tile, extents, deadline)) {
+                return {"no", "unit-width tunnel forces a voxel neighbor into its wall"};
+            }
             if (auto witness = lattice_tiling(tile, deadline)) return {"yes", "", std::move(*witness)};
         }
         return real_search(tile, deadline);

@@ -36,7 +36,8 @@ representative, and the symmetries that map between them.
 A polycube with a square through-hole also tiles. Each copy fills the other's
 hole with a peg. [Illustrated example](cpp/README.md#a-polycube-with-a-through-hole)
 
-[Corner-code tile](cpp/README.md#a-tile-with-a-corner-code) ·
+[Seven-cube star](cpp/README.md#the-seven-cube-star) ·
+[Quarter-turn tile](cpp/README.md#the-quarter-turn-tile) ·
 [Polycubes that cannot tile](cpp/README.md#polycubes-that-cannot-tile)
 
 ## Definitions

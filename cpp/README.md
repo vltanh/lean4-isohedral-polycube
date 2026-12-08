@@ -74,60 +74,124 @@ cpp/isohedral-polycube cpp/examples/polycube-with-hole.json
 
 [Example input](examples/polycube-with-hole.json) · [Figure source](../docs/figures/polycube-with-hole.py)
 
-## A tile with a corner code
+## The seven-cube star
 
-Raised marks surround a diamond on the square tile. Each raised column has a
-matching recess underneath. Every column consists of two consecutive cubes,
-and the shared middle layer connects the tile.
+Put one voxel at the origin and one across each of its faces. The seven
+centres have distinct values of $x-2y-3z$ modulo $7$, so they represent every
+coset of the lattice
 
-Each column covers both residue classes modulo 2 in the first coordinate.
-The periods $(2,0,0)$, $(0,13,0)$ and $(0,0,13)$ tile space by translation and
-carry every copy to every other.
+$$
+\{(x,y,z)\in\mathbb Z^3:x-2y-3z\equiv0\pmod 7\}.
+$$
 
-![Raised marks around the edges of a square tile, with a cross-section showing how the copies stack.](../docs/figures/corner-code.png)
+Place a copy at each lattice point. Every integer voxel centre is the sum of
+exactly one lattice point and one centre of the star. This gives an isohedral
+tiling by translations with periods $(7,0,0)$, $(2,1,0)$ and $(3,0,1)$.
+In this tiling the smallest axis-aligned rectangular period cell is
+$7\times7\times7$, because each axis period must be a multiple of seven.
+It has $49$ star representatives modulo its periods, with copies extending
+across its faces.
+
+![The seven-cube star and a layer of its tiling, with the centre star outlined.](../docs/figures/star-tiling.png)
+
+The star cannot tile a rectangular box. A voxel reaching a corner of the
+box has three orthogonal inward directions in the box's octant. Their
+nonnegative coordinates and mutual orthogonality force them onto the three
+box axes. The voxel and its tile are therefore aligned with the box. To
+reach the corner, that tile would need an occupied voxel at the corresponding
+corner of its own bounding box. Every such voxel is missing from the star.
+The same box argument applies to the cube with only its corner voxels removed.
+
+For that clipped cube, a finite test also rules out tilings on the integer
+grid. A copy centred at the origin leaves a set of nearby voxel centres that
+cannot be covered by disjoint translates. The test enumerates every integer
+placement that reaches one of these centres. The obstruction applies to all
+placements with parallel voxel axes. A translate of the sampling lattice
+that avoids tile boundaries picks one point from each unit cube and turns
+any such tiling into a tiling on the integer grid. The real search returns
+`unknown` within the default budget. [Star input](examples/star.json) ·
+[Clipped cube input](examples/clipped-cube.json) · [Grid check](test_solver.py)
+
+## The quarter-turn tile
+
+A $2\times2$ square run in one corner of the prism connects to the next run
+through a T-shaped layer. Each connection takes the piece a quarter-turn
+around the long axis. In every layer, the piece takes one voxel from each
+orbit of the quarter-turn. Its rotated copies therefore fill a $4\times4\times30$
+prism, and the T-shaped layers keep each piece connected.
+
+Translating the prism by $(4,0,0)$, $(0,4,0)$ and $(0,0,30)$ fills space.
+The quarter-turn preserves this lattice and cycles the pieces, so the
+tiling is isohedral.
+
+Four copies are necessary to fill any rectangular box with this piece. A
+box containing a single copy contains its convex hull. The volume check
+builds a region of volume $1181/3$ inside the hull by interpolating vertical
+segments over triangles in the prism's square footprint. That exceeds the
+volume $360$ of three copies. [Volume check](test_solver.py)
+
+![One polycube winding around an axis and its quarter-turned copies filling a rectangular prism.](../docs/figures/quarter-turn-code.png)
 
 <details>
 <summary>Decoding key</summary>
 
-Start at the raised corner and read the edges clockwise from the top view.
-Skip the corner marker. Along each edge a single raised cube is a Morse dot,
-and a run of three is a dash. The four edges give `...-`, `.-..`, `-`, and `.-`,
-which decode to **VLTA**.
+Start at the end with the longer square run. Skip the T-shaped layers and
+measure the square runs in pairs. Subtract one from each length and read the
+pair as a base-six number. The pairs $(4,5)$, $(3,1)$, $(4,3)$ and $(1,2)$
+give $22,12,20,1$, which are the alphabet positions of **VLTA**.
 
 </details>
 
 ```sh
-cpp/isohedral-polycube cpp/examples/corner-code.json
+cpp/isohedral-polycube cpp/examples/quarter-turn-code.json
 ```
 
-[Example input](examples/corner-code.json) · [Figure and voxel generator](../docs/figures/corner-code.py)
+[Example input](examples/quarter-turn-code.json) · [Figure and voxel generator](../docs/figures/quarter-turn-code.py)
 
 ## Polycubes that cannot tile
 
-A copy whose interior meets a sealed chamber must have its entire connected
-interior in that chamber. A tiling would therefore fill the chamber with whole
-copies, so the chamber volume must be a multiple of the tile volume. This
-obstruction applies to arbitrary congruent placements.
+### A square pipe with open ends
 
-| Polycube | Tile volume | Chamber volume | Obstruction |
-| --- | ---: | ---: | --- |
-| One-voxel-thick shell of a $3\times3\times3$ cube | 26 | 1 | A copy is too large for the chamber. [Input](examples/unit-cavity.json) |
-| One-voxel-thick shell of a $10\times10\times10$ cube | 488 | 512 | The volume leaves a remainder of 24 after one copy. [Input](examples/large-cavity.json) |
+Remove the axial column from a $3\times3\times4$ brick. The pipe has an
+open channel of width one and length four. A unit cube that covers the
+channel midpoint stays between the ends because its diameter $\sqrt3$ is
+less than the distance $2$ to either end. The walls confine the cube to the
+unit square cross-section. A unit cube has width at least one in each
+direction, with equality only along its edge directions. The channel
+therefore forces the covering cube to align with the pipe.
+
+Every voxel of a pipe has face neighbors along two perpendicular axes,
+including one in its ring and one along its length. At least one of the
+neighbors of the covering cube points across the channel, where it overlaps
+a wall. The same argument applies to arbitrarily rotated or reflected copies.
+
+![A square pipe and a midpoint cross-section with the forced neighboring cube overlapping a wall.](../docs/figures/square-pipe.png)
+
+[Pipe input](examples/square-pipe.json) · [Figure source](../docs/figures/square-pipe.py)
+
+### A sealed unit cavity
+
+The one-voxel-thick shell of a $3\times3\times3$ cube has volume $26$ and
+encloses a chamber of volume $1$. A congruent copy whose interior enters the
+chamber must have its entire connected interior there. A tiling would fill
+the chamber with whole copies, so its volume would have to be a multiple of
+the tile volume. [Shell input](examples/unit-cavity.json)
 
 ```sh
+cpp/isohedral-polycube cpp/examples/square-pipe.json
 cpp/isohedral-polycube cpp/examples/unit-cavity.json
-cpp/isohedral-polycube cpp/examples/large-cavity.json
 ```
 
 ## Search
 
-The solver first checks sealed chambers for a volume obstruction, boxes filled
-by a tile or by a tile and its symmetric complement, and translational tilings
-certified by residues in integer lattices. A bounded grid scan finds sealed
-chambers by exploring face-connected empty voxels. When the box exceeds the
-scan budget, the chamber check looks for sealed unit cavities. The integer
-lattice search can stop at a work limit and pass the input to the real-algebraic
-search.
+The solver checks whether the tile's bounding box is filled by successive
+images under a box symmetry. It also checks for sealed chambers whose volume
+is incompatible with the tile volume, unit-width tunnel obstructions, and
+translational tilings certified by residues in integer lattices. A bounded
+grid scan finds sealed chambers by exploring face-connected empty voxels.
+When the box exceeds the scan budget, the chamber check looks for sealed unit
+cavities. The integer lattice search can stop at a work limit and pass the
+input to the real-algebraic search.
 
 The real search uses the manuscript's bounds on the number of representatives,
 the basis, its inverse, and the representative offsets. It permits arbitrary
