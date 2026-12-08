@@ -5,7 +5,7 @@ For a valid explicit voxel list, the constructed real sentence is equivalent to 
 | Comparator configuration | Results |
 | --- | --- |
 | [Geometry](comparator.json) | The radius of an n-voxel connected shape is at most 2n about its centroid. Frobenius and translation bounds give the coordinate estimates needed to test one lattice cell. Bounded tests characterize global coverage and packing, a compatible action yields transitivity, and strict voxel packing is equivalent to whole-tile interior packing. In any interior-disjoint packing, a nonzero translation taking the base polycube to a member has length at least one. |
-| [Search syntax](search-comparator.json) | The concrete formula uses identifiers at most 596, degree at most 10, and quantifier depth at most 597. A shift box of radius m contains exactly (2m+1)³ listed triples. The fully expanded formula has Θ(n⁴) atomic equalities/inequalities in voxel count n. The exact voxel-code length yields a quartic upper bound in the number of input bits. |
+| [Search syntax](search-comparator.json) | The concrete formula has maximum identifier exactly 596, degree exactly 3, and quantifier depth exactly 597. The determinant attains degree three, and the 48-representative clause attains the identifier and depth maxima. A shift box of radius m contains exactly (2m+1)³ listed triples. The fully expanded formula has Θ(n⁴) atomic equalities/inequalities in voxel count n. The exact voxel-code length yields a quartic upper bound in the number of input bits. |
 | [Semantics and recognition](recognition-comparator.json) | Encoding and decoding of matrices, exact spatial coverage/packing and whole-tile action tests, bounded correction vectors, soundness for arbitrary tilings, exact equivalence for bounded crystals, and the two conditional unrestricted results. |
 
 ## The two directions
@@ -21,7 +21,7 @@ The syntactic growth bound counts repeated atom occurrences, including the finit
 | Hypothesis | Remaining proof |
 | --- | --- |
 | `FrameExtraction` | Extract a bounded crystal from an arbitrary isohedral tiling. This includes a rank-three translation lattice, at most 48 representatives, the covolume, and a suitable reduced basis. |
-| `BoundedRealDecision` | Implement quantitative real decision for the bounded formulas with polynomial running time on the specified binary tape. |
+| `BoundedRealDecision` | Implement quantitative real decision for formulas with identifier ≤596, degree ≤3, and depth ≤597 with polynomial running time on the specified binary tape. |
 | `CompilerBound` | Implement polynomial-time precomposition with the actual voxel-to-formula map, including the cost of rational coefficients, output length, and machine simulation. |
 
 Only the first hypothesis occurs in the unrestricted geometric equivalence. All three occur in the polynomial-time theorem. The input promise requires a duplicate-free list of the cells of a nonempty face-connected polycube. The exposed-face input extension in the manuscript is informal. [Companion manuscript](paper/isohedral-polycubes.md)

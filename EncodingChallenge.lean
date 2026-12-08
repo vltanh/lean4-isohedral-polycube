@@ -216,10 +216,11 @@ def Formula.depth : Formula → ℕ
   | .bot | .eq _ _ | .le _ _ => 0 | .neg a => a.depth
   | .conj a b | .disj a b => max a.depth b.depth | .ex _ a => a.depth+1
 
-/-- The maximum variable identifier, maximum atomic polynomial degree and quantifier depth of every
-generated sentence are at most 596, 10 and 597 respectively. -/
-theorem syntax_bounds (s : List Z3) : (sentence s).maxVar ≤ 596 ∧
-    (sentence s).degree ≤ 10 ∧ (sentence s).depth ≤ 597 := by
+/-- Every generated sentence has maximum variable identifier exactly 596, atomic
+polynomial degree exactly three and quantifier nesting depth exactly 597.
+The determinant attains the cubic bound; the last branch attains the other two. -/
+theorem syntax_exact (s : List Z3) : (sentence s).maxVar = 596 ∧
+    (sentence s).degree = 3 ∧ (sentence s).depth = 597 := by
   sorry
 
 /-- The list of triples with each coordinate between −m and m has exactly (2m + 1) cubed entries. -/

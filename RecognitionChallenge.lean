@@ -443,8 +443,8 @@ def BinaryPolytime {A : Type} (encode : A → Word) (yes : A → Prop) : Prop :=
     (b=true ↔ yes a)
 
 /-- Search formulas whose largest variable identifier, largest atomic term degree and quantifier depth
-are at most 600, 10 and 600 respectively. -/
-abbrev BoundedFormula := {f : Formula // f.maxVar ≤ 600 ∧ f.degree ≤ 10 ∧ f.depth ≤ 600}
+are at most 596, 3 and 597 respectively. -/
+abbrev BoundedFormula := {f : Formula // f.maxVar ≤ 596 ∧ f.degree ≤ 3 ∧ f.depth ≤ 597}
 
 /-- A polynomial-time machine decides real truth under the zero assignment for every bounded formula
 in its binary encoding. This is an explicit decision-complexity hypothesis. -/
@@ -454,8 +454,8 @@ def BoundedRealDecision : Prop := BinaryPolytime (fun f : BoundedFormula => form
 /-- Every polynomial-time decision test on encoded bounded formulas remains polynomial-time after
 precomposition with the specified map from voxel lists to search sentences. -/
 def CompilerBound : Prop :=
-  ∀ (bound : ∀ s : List Z3, (Search.sentence s).maxVar ≤ 600 ∧
-      (Search.sentence s).degree ≤ 10 ∧ (Search.sentence s).depth ≤ 600)
+  ∀ (bound : ∀ s : List Z3, (Search.sentence s).maxVar ≤ 596 ∧
+      (Search.sentence s).degree ≤ 3 ∧ (Search.sentence s).depth ≤ 597)
     (test : BoundedFormula → Prop),
     BinaryPolytime (fun f : BoundedFormula => formulaCode f.val) test →
       BinaryPolytime voxelsCode (fun s => test ⟨Search.sentence s, bound s⟩)

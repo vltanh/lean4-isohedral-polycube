@@ -291,7 +291,7 @@ def BinaryPolytime {A : Type} (encode : A → Word) (yes : A → Prop) : Prop :=
   ∃ (m : Machine) (c k : ℕ), ∀ a, ∃ b, answer m (encode a) (c*((encode a).length+1)^k) = some b ∧
     (b=true ↔ yes a)
 
-abbrev BoundedFormula := {f : Formula // f.maxVar ≤ 600 ∧ f.degree ≤ 10 ∧ f.depth ≤ 600}
+abbrev BoundedFormula := {f : Formula // f.maxVar ≤ 596 ∧ f.degree ≤ 3 ∧ f.depth ≤ 597}
 
 /-- Quantitative real quantifier elimination in the explicit binary tape model. -/
 def BoundedRealDecision : Prop := BinaryPolytime (fun f : BoundedFormula => formulaCode f.val)
@@ -305,8 +305,8 @@ formula. All offsets, sums of integer coordinates and rational numerators have
 bit length polynomial in the input length. A multi-tape construction can be
 converted to the one-tape cost model by quadratic simulation overhead. -/
 def CompilerBound : Prop :=
-  ∀ (bound : ∀ s : List Z3, (Search.sentence s).maxVar ≤ 600 ∧
-      (Search.sentence s).degree ≤ 10 ∧ (Search.sentence s).depth ≤ 600)
+  ∀ (bound : ∀ s : List Z3, (Search.sentence s).maxVar ≤ 596 ∧
+      (Search.sentence s).degree ≤ 3 ∧ (Search.sentence s).depth ≤ 597)
     (test : BoundedFormula → Prop),
     BinaryPolytime (fun f : BoundedFormula => formulaCode f.val) test →
       BinaryPolytime voxelsCode (fun s => test ⟨Search.sentence s, bound s⟩)

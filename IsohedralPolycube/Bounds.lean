@@ -27,7 +27,7 @@ def Formula.depth : Formula → ℕ
   | .conj a b | .disj a b => max a.depth b.depth | .ex _ a => a.depth+1
 
 private def TB (d : ℕ) (x : Term) := x.maxVar ≤ 596 ∧ x.degree ≤ d
-private def FB (h : ℕ) (f : Formula) := f.maxVar ≤ 596 ∧ f.degree ≤ 10 ∧ f.depth ≤ h
+private def FB (h : ℕ) (f : Formula) := f.maxVar ≤ 596 ∧ f.degree ≤ 3 ∧ f.depth ≤ h
 private def VB (d : ℕ) (x : Vec) := ∀ j, TB d (x j)
 private def MB (d : ℕ) (A : Mat) := ∀ i j, TB d (A i j)
 
@@ -49,11 +49,11 @@ private theorem subVOK {u v d} (hu : VB d u) (hv : VB d v) : VB d (subV u v) :=
 private theorem actOK {A v d e} (hA : MB d A) (hv : VB e v) : VB (d+e) (act A v) :=
   fun j => dotOK (hA j) hv
 private theorem trOK {A d} (hA : MB d A) : MB d (tr A) := fun i j => hA j i
-private theorem eqOK {a b d e} (ha : TB d a) (hb : TB e b) (hd : d ≤ 10) (he : e ≤ 10) : FB 0 (.eq a b) :=
+private theorem eqOK {a b d e} (ha : TB d a) (hb : TB e b) (hd : d ≤ 3) (he : e ≤ 3) : FB 0 (.eq a b) :=
   ⟨max_le ha.1 hb.1,max_le (ha.2.trans hd) (hb.2.trans he),Nat.le_refl _⟩
-private theorem leOK {a b d e} (ha : TB d a) (hb : TB e b) (hd : d ≤ 10) (he : e ≤ 10) : FB 0 (.le a b) :=
+private theorem leOK {a b d e} (ha : TB d a) (hb : TB e b) (hd : d ≤ 3) (he : e ≤ 3) : FB 0 (.le a b) :=
   ⟨max_le ha.1 hb.1,max_le (ha.2.trans hd) (hb.2.trans he),Nat.le_refl _⟩
-private theorem ltOK {a b d e} (ha : TB d a) (hb : TB e b) (hd : d ≤ 10) (he : e ≤ 10) : FB 0 (ltF a b) :=
+private theorem ltOK {a b d e} (ha : TB d a) (hb : TB e b) (hd : d ≤ 3) (he : e ≤ 3) : FB 0 (ltF a b) :=
   leOK hb ha he hd
 private theorem botOK (h:ℕ) : FB h .bot := ⟨by decide,by decide,Nat.zero_le _⟩
 private theorem negOK {f h} (hf : FB h f) : FB h (.neg f) := hf
@@ -111,7 +111,7 @@ private theorem zOK (z : Z3) : VB 0 (integerV z) := fun i => cOK _ _
 private theorem undoOK {i v d} (hi : i < 48) (hv : VB d v) (hd : 1 ≤ d) : VB (1+d) (unplace i v) :=
   actOK (trOK (rotOK hi)) (subVOK hv (vMono (offsetOK hi) hd))
 
-private theorem memberOK {s o x d} (hx : VB d x) (hd : d ≤ 10) : FB 0 (member s o x) := by
+private theorem memberOK {s o x d} (hx : VB d x) (hd : d ≤ 3) : FB 0 (member s o x) := by
   unfold member
   apply mapAnyOK; intro z _
   apply mapAllOK; intro j _
@@ -123,7 +123,7 @@ private theorem memberOK {s o x d} (hx : VB d x) (hd : d ≤ 10) : FB 0 (member 
 private theorem tileOK {s i q} (hi : i<48) (hq : q≤48) (z : Z3) (o : Bool) : FB 0 (tileAt s i z o (testPoint q)) := by
   apply memberOK (undoOK hi (subVOK (coordOK hq) (actOK basisOK (zOK z))) (by decide)) (by decide)
 
-private theorem eqVOK {u v d e} (hu : VB d u) (hv : VB e v) (hd : d≤10) (he : e≤10) : FB 0 (eqV u v) :=
+private theorem eqVOK {u v d e} (hu : VB d u) (hv : VB e v) (hd : d≤3) (he : e≤3) : FB 0 (eqV u v) :=
   mapAllOK _ (fun j _ => eqOK (hu j) (hv j) hd he)
 private theorem eqIdOK {a b} (ha : MB 1 a) (hb : MB 1 b) : FB 0 (eqId a b) :=
   mapAllOK _ (fun i _ => mapAllOK _ (fun j _ => eqOK (dotOK (ha i) (trOK hb j)) (cOK _ 0) (by decide) (by decide)))
@@ -195,16 +195,91 @@ private theorem branchOK (s q) (hq : q ≤ 48) : FB 597 (branch s q) := by
       unfold pointStart at *; omega
   · simp only [List.length_range]; unfold pointStart; omega
 
-/-- The constructed sentences use variable IDs ≤596, polynomial degree ≤10,
-and at most 597 nested quantifiers, including the three shared test coordinates. -/
+private theorem fold_dominates {α : Type*} (size : Formula → ℕ) (op : Formula → Formula → Formula)
+    (h : ∀ f g, size (op f g) = max (size f) (size g)) (init : Formula) (p : α → Formula)
+    (xs : List α) {x : α} (hx : x ∈ xs) :
+    size (p x) ≤ size (xs.foldr (fun a f => op (p a) f) init) := by
+  induction xs with
+  | nil => simp at hx
+  | cons a xs ih =>
+    rw [List.foldr_cons,h]
+    rcases List.mem_cons.mp hx with rfl | ht
+    · exact le_max_left _ _
+    · exact (ih ht).trans (le_max_right _ _)
+
+private theorem bound_measures (xs : List ℕ) (f : Formula) :
+    f.maxVar ≤ (xs.foldr Formula.ex f).maxVar ∧
+    (xs.foldr Formula.ex f).degree = f.degree ∧
+    (xs.foldr Formula.ex f).depth = xs.length + f.depth := by
+  induction xs with
+  | nil => simp
+  | cons a xs ih =>
+    refine ⟨ih.1.trans (le_max_right _ _),ih.2.1,?_⟩
+    change (xs.foldr Formula.ex f).depth + 1 = (a::xs).length + f.depth
+    rw [ih.2.2,List.length_cons]
+    omega
+
+private theorem last_branch_lower (s : List Z3) :
+    596 ≤ (branch s 48).maxVar ∧ 3 ≤ (branch s 48).degree ∧ 597 ≤ (branch s 48).depth := by
+  let q : ℕ := 48
+  let n := s.length
+  let sh := shifts (200000*n)
+  let tests := [eqId inverseVars basisVars, both (frobenius basisVars (1000*n)) (frobenius inverseVars 10),
+    detTest (q*n), baseTest, allF (List.range q) (rigidTest n), coverTest s q sh,
+    packTest s q sh, latticeTest q sh, actionTest s q sh]
+  let outer := List.range (pointStart q)
+  have hc : coverTest s q sh ∈ tests := by simp [tests]
+  have hd : detTest (q*n) ∈ tests := by simp [tests]
+  have cc : 596 ≤ (coverTest s q sh).maxVar := by
+    change 596 ≤ max 594 (max 595 (max 596 _))
+    omega
+  have dc : 3 ≤ (coverTest s q sh).depth := by
+    change 3 ≤ _ + 1 + 1 + 1
+    omega
+  have dg : (detTest (q*n)).degree = 3 := rfl
+  have wc : (coverTest s q sh).maxVar ≤ (allF tests id).maxVar :=
+    fold_dominates Formula.maxVar Formula.conj (fun _ _ => rfl) (.neg .bot) id tests hc
+  have gc : (detTest (q*n)).degree ≤ (allF tests id).degree :=
+    fold_dominates Formula.degree Formula.conj (fun _ _ => rfl) (.neg .bot) id tests hd
+  have zc : (coverTest s q sh).depth ≤ (allF tests id).depth :=
+    fold_dominates Formula.depth Formula.conj (fun _ _ => rfl) (.neg .bot) id tests hc
+  have h := bound_measures outer (allF tests id)
+  have len : outer.length = 594 := by simp [outer,pointStart,q]
+  change 596 ≤ (outer.foldr Formula.ex (allF tests id)).maxVar ∧
+    3 ≤ (outer.foldr Formula.ex (allF tests id)).degree ∧
+    597 ≤ (outer.foldr Formula.ex (allF tests id)).depth
+  refine ⟨cc.trans (wc.trans h.1),?_,?_⟩
+  · rw [h.2.1,← dg]
+    exact gc
+  · rw [h.2.2,len]
+    omega
+
+/-- Every generated sentence has maximum variable identifier exactly 596, atomic
+polynomial degree exactly three and quantifier nesting depth exactly 597.
+The determinant attains the cubic bound; the last branch attains the other two. -/
+theorem syntax_exact (s : List Z3) : (sentence s).maxVar = 596 ∧
+    (sentence s).degree = 3 ∧ (sentence s).depth = 597 := by
+  have upper : FB 597 (sentence s) := by
+    apply mapAnyOK; intro j hj
+    exact branchOK s (j+1) (by have := List.mem_range.mp hj; omega)
+  have lower := last_branch_lower s
+  have occurs : 47 ∈ List.range 48 := by decide
+  have lift (size : Formula → ℕ) (h : ∀ f g, size (.disj f g) = max (size f) (size g)) :
+      size (branch s 48) ≤ size (sentence s) :=
+    fold_dominates size Formula.disj h .bot (fun j => branch s (j+1)) _ occurs
+  exact ⟨le_antisymm upper.1 (lower.1.trans (lift Formula.maxVar (fun _ _ => rfl))),
+    le_antisymm upper.2.1 (lower.2.1.trans (lift Formula.degree (fun _ _ => rfl))),
+    le_antisymm upper.2.2 (lower.2.2.trans (lift Formula.depth (fun _ _ => rfl)))⟩
+
+/-- The earlier coarse syntax estimate follows from the exact maxima. -/
 theorem syntax_bounds (s : List Z3) : (sentence s).maxVar ≤ 596 ∧
     (sentence s).degree ≤ 10 ∧ (sentence s).depth ≤ 597 := by
-  apply mapAnyOK; intro j hj
-  exact branchOK s (j+1) (by have := List.mem_range.mp hj; omega)
+  obtain ⟨v,d,h⟩ := syntax_exact s
+  omega
 
-theorem sentence_bounds (s : List Z3) : (sentence s).maxVar ≤ 600 ∧
-    (sentence s).degree ≤ 10 ∧ (sentence s).depth ≤ 600 := by
-  obtain ⟨v,d,h⟩ := syntax_bounds s
-  exact ⟨v.trans (by decide),d,h.trans (by decide)⟩
+theorem sentence_bounds (s : List Z3) : (sentence s).maxVar ≤ 596 ∧
+    (sentence s).degree ≤ 3 ∧ (sentence s).depth ≤ 597 := by
+  obtain ⟨v,d,h⟩ := syntax_exact s
+  exact ⟨v.le,d.le,h.le⟩
 
 end IsohedralPolycube.Search

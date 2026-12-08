@@ -75,7 +75,7 @@ alignment:
     - {source: "Bounded cover and packing tests", lean: "IsohedralPolycube.Frame.indexedChecks_iff_cover_pack", module: "Solution", status: "uncompiled draft"}
     - {source: "Action of the representatives", lean: "IsohedralPolycube.Frame.indexedChecks_isohedral", module: "Solution", status: "uncompiled draft"}
     - {source: "Packing test for strict voxel interiors", lean: "IsohedralPolycube.Search.rigid_disjoint_openVoxels_iff", module: "Solution", status: "uncompiled draft"}
-    - {source: "Search formula complexity", lean: "IsohedralPolycube.Search.syntax_bounds", module: "Solution", status: "uncompiled draft"}
+    - {source: "Exact identifier, degree and quantifier-depth maxima", lean: "IsohedralPolycube.Search.syntax_exact", module: "Solution", status: "uncompiled draft"}
     - {source: "Size of the bounded lattice search", lean: "IsohedralPolycube.Search.shifts_length", module: "Solution", status: "uncompiled draft"}
     - {source: "Centroid radius for a connected polycube", lean: "IsohedralPolycube.Polycube.shape_norm_le", module: "Solution", status: "uncompiled draft"}
     - {source: "Coordinate localization from numerical data", lean: "IsohedralPolycube.Frame.bounds_of_frobenius", module: "Solution", status: "uncompiled draft"}
