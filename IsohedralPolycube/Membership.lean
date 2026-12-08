@@ -1,4 +1,8 @@
-import IsohedralPolycube.Sentence
+module
+
+public import IsohedralPolycube.Sentence
+
+@[expose] public section
 
 /-! Numerical semantics for the closed coverage and open packing predicates. -/
 namespace IsohedralPolycube.Search

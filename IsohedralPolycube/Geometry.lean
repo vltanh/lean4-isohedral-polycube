@@ -1,8 +1,12 @@
-import Mathlib
+module
+
+public import Mathlib
+
+@[expose] public section
 
 /-! The abstract and periodic tilings below take place in Euclidean three-space.
 The cell, radius and lattice bounds are separated from the group-action proof.
-The manuscript proves the named geometric inputs to `extractFrame`. -/
+The manuscript proposes geometric inputs to the frame-extraction argument. -/
 noncomputable section
 
 namespace IsohedralPolycube
@@ -38,10 +42,8 @@ def HasIsohedralTiling (P : Set V) : Prop :=
     (∀ i j, i ≠ j → Disjoint (interior (T i)) (interior (T j))) ∧
     ∀ i, ∃ (g : Rigid) (σ : Equiv.Perm I), σ base = i ∧ ∀ j, g '' T j = T (σ j)
 
-def slide (v : V) : Rigid where
-  toEquiv := { toFun := fun x => x + v, invFun := fun x => x - v,
-               left_inv := fun x => by simp, right_inv := fun x => by simp }
-  isometry_toFun := by intro x y; simp
+/-- Addition of a vector as a bijective Euclidean isometry. -/
+def slide (v : V) : Rigid := IsometryEquiv.addRight v
 
 @[simp] theorem slide_apply (v x : V) : slide v x = x + v := rfl
 
@@ -215,7 +217,8 @@ theorem global_pack {P n} (b : F.Bounds P n) (h : F.LocalChecks P n)
   change y + F.shift u = x at he
   change y' + F.shift v = x at he'
   have e : y' + F.shift (v-u) = y := by
-    rw [F.shift_sub, ← add_sub_assoc, he', ← he, add_sub_cancel_right]
+    rw [F.shift_sub, ← add_sub_assoc, he', ← he]
+    abel
   have hmem : y ∈ interior (F.tile P (j,v-u)) := by
     change y ∈ interior (translate _ _)
     rw [interior_translate]
@@ -226,6 +229,32 @@ theorem global_pack {P n} (b : F.Bounds P n) (h : F.LocalChecks P n)
     obtain ⟨rfl, heq⟩ := hbad
     exact hne (by rw [sub_eq_zero.mp heq])
   exact Set.disjoint_left.mp (h.pack i j _ hz hd) hy hmem
+
+/-- For the prescribed orbit of a frame, testing coverage in one cell and
+packing at bounded relative offsets is equivalent to covering every point and
+packing all distinct translates. The bounds and the lattice are supplied. -/
+theorem localChecks_iff_cover_pack {P : Set V} {n : ℕ} (b : F.Bounds P n) :
+    F.LocalChecks P n ↔
+      (∀ x, ∃ t, x ∈ F.tile P t) ∧
+      (∀ t u, t ≠ u → Disjoint (interior (F.tile P t)) (interior (F.tile P u))) := by
+  constructor
+  · intro h
+    exact ⟨F.global_cover h, fun _ _ hne => F.global_pack b h hne⟩
+  · rintro ⟨hcover, hpack⟩
+    constructor
+    · intro y hy
+      obtain ⟨⟨i, z⟩, ht⟩ := hcover y
+      have hy' : ∀ k, |y k| ≤ 2002 * (n : ℝ) := by
+        intro k
+        linarith [b.cell_bound y hy k, Nat.cast_nonneg (α := ℝ) n]
+      exact ⟨i, z, F.localize b hy' ht, ht⟩
+    · intro i j z _ hij
+      have hne : (i, (0 : Z3)) ≠ (j, z) := by
+        intro e
+        have hi := congrArg Prod.fst e
+        have hz := congrArg Prod.snd e
+        exact hij.elim (fun h => h hi) (fun h => h hz.symm)
+      simpa [tile] using hpack (i, 0) (j, z) hne
 
 theorem sound {P n} (b : F.Bounds P n) (a : F.ActionTable P)
     (h : F.LocalChecks P n) : HasIsohedralTiling P := by

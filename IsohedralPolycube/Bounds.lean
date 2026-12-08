@@ -1,4 +1,8 @@
-import IsohedralPolycube.Sentence
+module
+
+public import IsohedralPolycube.Sentence
+
+@[expose] public section
 
 /-! Structural bounds on the actual first-order syntax, uniform over all voxel lists. -/
 namespace IsohedralPolycube.Search

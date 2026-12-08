@@ -1,4 +1,8 @@
-import IsohedralPolycube.Geometry
+module
+
+public import IsohedralPolycube.Geometry
+
+@[expose] public section
 
 /-! A first-order sentence for the finite search. Variable indices are reused in
 separate branches. The universal point variables are bound INSIDE the integer

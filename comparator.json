@@ -1,0 +1,16 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "IsohedralPolycube.Frame.indexedChecks_iff_cover_pack",
+    "IsohedralPolycube.Frame.indexedChecks_isohedral",
+    "IsohedralPolycube.Search.rigid_disjoint_openVoxels_iff"
+  ],
+  "definition_names": [],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}

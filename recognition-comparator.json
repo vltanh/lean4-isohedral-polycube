@@ -1,0 +1,15 @@
+{
+  "challenge_module": "RecognitionChallenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "IsohedralPolycube.sentence_correct_of_bridges",
+    "IsohedralPolycube.polynomialIsohedralRecognition_of_bridges"
+  ],
+  "definition_names": [],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}

@@ -1,5 +1,9 @@
-import IsohedralPolycube.Bounds
-import IsohedralPolycube.Membership
+module
+
+public import IsohedralPolycube.Bounds
+public import IsohedralPolycube.VoxelPacking
+
+@[expose] public section
 
 namespace IsohedralPolycube
 open Search
@@ -54,24 +58,11 @@ covolume q*n and the open unit insphere gives first minimum at least 1.
 Successive projection and size-reduction give the displayed matrix bounds.
 Choose actual symmetries sending the base tile to reduced representatives;
 composition and conjugation give the action table, including stabilizers. -/
-theorem extractFrame (P : Polycube) (h : HasIsohedralTiling (shape P.cells)) :
-    Nonempty (Crystal P) := by
-  sorry
+def FrameExtraction : Prop :=
+  ∀ P : Polycube, HasIsohedralTiling (shape P.cells) → Nonempty (Crystal P)
 
-theorem Crystal.localChecks {P} (C : Crystal P) : C.f.LocalChecks (shape P.cells) P.cells.card := by
-  constructor
-  · intro y hy
-    obtain ⟨⟨i,z⟩,ht⟩ := C.covers y
-    have hb : ∀ k, |y k| ≤ 2002*(P.cells.card : ℝ) := by
-      intro k
-      linarith [C.bounds.cell_bound y hy k, Nat.cast_nonneg (α := ℝ) P.cells.card]
-    exact ⟨i,z,C.f.localize C.bounds hb ht,ht⟩
-  · intro i j z _ h
-    have he : (i,(0:Z3)) ≠ (j,z) := by
-      intro e
-      rcases Prod.mk.inj e with ⟨hij,hz⟩
-      exact h.elim (fun hn => hn hij) (fun hn => hn hz.symm)
-    simpa [Frame.tile] using C.packs (i,0) (j,z) he
+theorem Crystal.localChecks {P} (C : Crystal P) : C.f.LocalChecks (shape P.cells) P.cells.card :=
+  (C.f.localChecks_iff_cover_pack C.bounds).2 ⟨C.covers, C.packs⟩
 
 /-- Interpret the explicit bounded integer disjunction in `Search.shifts`. -/
 theorem mem_shifts (m : ℕ) (z : Z3) : z ∈ Search.shifts m ↔
@@ -101,6 +92,53 @@ theorem mem_shifts (m : ℕ) (z : Z3) : z ∈ Search.shifts m ↔
     apply List.mem_map.mpr
     exact ⟨z 2,(line _).mpr (h 2),by ext k; fin_cases k <;> rfl⟩
 
+/-- Packing and coverage for the explicitly enumerated integer offsets.
+The tested Euclidean points still range over their respective sets. -/
+def Frame.IndexedChecks {q : ℕ} (F : Frame q) (P : Set V) (n : ℕ) : Prop :=
+  (∀ y ∈ F.cell, ∃ i, ∃ z ∈ Search.shifts (200000 * n), y ∈ F.tile P (i, z)) ∧
+  (∀ i j, ∀ z ∈ Search.shifts (200000 * n), (i ≠ j ∨ z ≠ 0) →
+    Disjoint (interior (F.rep P i)) (interior (F.tile P (j, z))))
+
+theorem small_iff_listed (n : ℕ) (z : Z3) :
+    Frame.Small n z ↔ z ∈ Search.shifts (200000 * n) := by
+  rw [mem_shifts]
+  change (∀ i, |(z i : ℝ)| ≤ 200000 * (n : ℝ)) ↔ ∀ i, |z i| ≤ ((200000 * n : ℕ) : ℤ)
+  constructor <;> intro h i <;> have hi := h i <;> exact_mod_cast hi
+
+theorem Frame.indexedChecks_iff_local {q : ℕ} (F : Frame q) (P : Set V) (n : ℕ) :
+    F.IndexedChecks P n ↔ F.LocalChecks P n := by
+  constructor
+  · rintro ⟨hc, hp⟩
+    constructor
+    · intro y hy
+      obtain ⟨i, z, hz, ht⟩ := hc y hy
+      exact ⟨i, z, (small_iff_listed n z).2 hz, ht⟩
+    · intro i j z hz
+      exact hp i j z ((small_iff_listed n z).1 hz)
+  · intro h
+    constructor
+    · intro y hy
+      obtain ⟨i, z, hz, ht⟩ := h.cover y hy
+      exact ⟨i, z, (small_iff_listed n z).1 hz, ht⟩
+    · intro i j z hz
+      exact h.pack i j z ((small_iff_listed n z).2 hz)
+
+/-- Under explicit coordinate bounds, a prescribed lattice orbit tiles space
+exactly when coverage and interior-packing tests pass on the stated shift list. -/
+theorem Frame.indexedChecks_iff_cover_pack {q : ℕ} (F : Frame q) (P : Set V)
+    (n : ℕ) (bounds : F.Bounds P n) :
+    F.IndexedChecks P n ↔
+      (∀ x, ∃ t, x ∈ F.tile P t) ∧
+      (∀ t u, t ≠ u → Disjoint (interior (F.tile P t)) (interior (F.tile P u))) :=
+  (F.indexedChecks_iff_local P n).trans (F.localChecks_iff_cover_pack bounds)
+
+/-- When representative isometries act on the lattice and on the cosets as
+specified by the action table, the bounded tests yield a tile-transitive tiling. -/
+theorem Frame.indexedChecks_isohedral {q : ℕ} (F : Frame q) (P : Set V)
+    (n : ℕ) (bounds : F.Bounds P n) (action : F.ActionTable P)
+    (checks : F.IndexedChecks P n) : HasIsohedralTiling P :=
+  F.sound bounds action ((F.indexedChecks_iff_local P n).1 checks)
+
 /-- Semantic bridge from the *implemented* formula to a bounded geometric
 frame. Interpret B,E as mutually inverse matrices and Q as orthogonal maps.
 The three images of basis vectors selected by normL give an integral matrix
@@ -109,35 +147,37 @@ packing forces the coset permutation to map the base to i with correction 0.
 The open-cube test agrees with tile-interior packing because an open intersection
 cannot be covered by finitely many face planes. The inverse Frobenius bound
 and rep radius yield the coordinate bounds used in Geometry.localize. -/
-theorem decodeBranch (P : Polycube) (s : List Z3) (hs : s.Nodup) (hc : s.toFinset = P.cells)
-    {q : ℕ} (hq : 0 < q) (h : (Search.branch s q).TrueAt (fun _ => 0)) :
-    ∃ F : Frame q, F.Bounds (shape P.cells) P.cells.card ∧
-      Nonempty (F.ActionTable (shape P.cells)) ∧ F.LocalChecks (shape P.cells) P.cells.card := by
-  sorry
+def BranchSoundness : Prop :=
+  ∀ (P : Polycube) (s : List Z3), s.Nodup → s.toFinset = P.cells →
+    ∀ q : ℕ, 0 < q → (Search.branch s q).TrueAt (fun _ => 0) →
+      ∃ F : Frame q, F.Bounds (shape P.cells) P.cells.card ∧
+        Nonempty (F.ActionTable (shape P.cells)) ∧ F.LocalChecks (shape P.cells) P.cells.card
 
 /-- Fill the matrix assignments in the opposite direction, choosing base index
 zero by reindexing. Each representative isometry is `x ↦ Q_i*x+t_i`. Its
 conjugate on the lattice has columns B⁻¹Q_i B e_j. Every correction vector
 is B⁻¹(Q_i t_j+t_i−t_k) because the shapes were centred at their centroid.
 Both have norm less than 200000*n. Use mem_shifts for the finite lists. -/
-theorem encodeBranch (P : Polycube) (s : List Z3) (hs : s.Nodup) (hc : s.toFinset = P.cells)
-    (C : Crystal P) (h : C.f.LocalChecks (shape P.cells) P.cells.card) :
-    (Search.branch s C.q).TrueAt (fun _ => 0) := by
-  sorry
+def BranchCompleteness : Prop :=
+  ∀ (P : Polycube) (s : List Z3), s.Nodup → s.toFinset = P.cells →
+    ∀ C : Crystal P, C.f.LocalChecks (shape P.cells) P.cells.card →
+      (Search.branch s C.q).TrueAt (fun _ => 0)
 
-theorem sentence_correct (P : Polycube) (s : List Z3) (hs : s.Nodup) (hc : s.toFinset = P.cells) :
+theorem sentence_correct_of_bridges (extract : FrameExtraction) (decode : BranchSoundness)
+    (encode : BranchCompleteness) (P : Polycube) (s : List Z3) (hs : s.Nodup)
+    (hc : s.toFinset = P.cells) :
     (Search.sentence s).TrueAt (fun _ => 0) ↔ HasIsohedralTiling (shape P.cells) := by
   rw [Search.sentence, Search.anyF_spec]
   constructor
   · rintro ⟨j,_,hj⟩
-    obtain ⟨F,b,⟨a⟩,c⟩ := decodeBranch P s hs hc (Nat.zero_lt_succ j) hj
+    obtain ⟨F,b,⟨a⟩,c⟩ := decode P s hs hc (j+1) (Nat.zero_lt_succ j) hj
     exact F.sound b a c
   · intro h
-    obtain ⟨C⟩ := extractFrame P h
+    obtain ⟨C⟩ := extract P h
     have hq : 0 < C.q := Nat.zero_lt_of_lt C.f.base.isLt
     refine ⟨C.q-1,List.mem_range.mpr (by have := C.small; omega),?_⟩
     have he : C.q-1+1=C.q := by omega
-    rw [he]; exact encodeBranch P s hs hc C C.localChecks
+    rw [he]; exact encode P s hs hc C C.localChecks
 
 /-! Bit complexity uses a single-tape Turing machine over {0,1,blank}. A step
 reads one symbol, writes one symbol and moves left or right. Accept and reject
@@ -203,9 +243,9 @@ def BinaryPolytime {A : Type} (encode : A → Word) (yes : A → Prop) : Prop :=
 
 abbrev BoundedFormula := {f : Formula // f.maxVar ≤ 600 ∧ f.degree ≤ 10 ∧ f.depth ≤ 600}
 
-theorem renegar : BinaryPolytime (fun f : BoundedFormula => formulaCode f.val)
-    (fun f => f.val.TrueAt (fun _ => 0)) := by
-  sorry
+/-- Quantitative real quantifier elimination in the explicit binary tape model. -/
+def BoundedRealDecision : Prop := BinaryPolytime (fun f : BoundedFormula => formulaCode f.val)
+    (fun f => f.val.TrueAt (fun _ => 0))
 
 /-- Polynomial-time precomposition with the explicit function `Search.sentence`.
 A finite tape transducer writes the prefix codes by nested loops. Integer-vector
@@ -214,22 +254,30 @@ nest growing with n is needed except scanning/copying the explicit input or
 formula. All offsets, sums of integer coordinates and rational numerators have
 bit length polynomial in the input length. A multi-tape construction can be
 converted to the one-tape cost model by quadratic simulation overhead. -/
-theorem precomposeCompiler (test : BoundedFormula → Prop)
-    (h : BinaryPolytime (fun f : BoundedFormula => formulaCode f.val) test) :
-    BinaryPolytime voxelsCode (fun s => test ⟨Search.sentence s, sentence_bounds s⟩) := by
-  sorry
+def CompilerBound : Prop :=
+  ∀ (bound : ∀ s : List Z3, (Search.sentence s).maxVar ≤ 600 ∧
+      (Search.sentence s).degree ≤ 10 ∧ (Search.sentence s).depth ≤ 600)
+    (test : BoundedFormula → Prop),
+    BinaryPolytime (fun f : BoundedFormula => formulaCode f.val) test →
+      BinaryPolytime voxelsCode (fun s => test ⟨Search.sentence s, bound s⟩)
 
 /-- Winslow's recognition question on the promise of a nonempty, duplicate-free,
 face-connected list. Membership on invalid encodings is outside the promise. -/
-theorem polynomialIsohedralRecognition :
+def PolynomialIsohedralRecognition : Prop :=
     ∃ (m : Machine) (C k : ℕ), ∀ (P : Polycube) (s : List Z3),
       s.Nodup → s.toFinset = P.cells → ∃ b,
         answer m (voxelsCode s) (C*((voxelsCode s).length+1)^k) = some b ∧
-        (b=true ↔ HasIsohedralTiling (shape P.cells)) := by
-  obtain ⟨m,C,k,h⟩ := precomposeCompiler _ renegar
+        (b=true ↔ HasIsohedralTiling (shape P.cells))
+
+/-- Logical composition only. Its five named premises are the remaining
+mathematical and machine-implementation obligations of the full recognizer. -/
+theorem polynomialIsohedralRecognition_of_bridges
+    (extract : FrameExtraction) (decode : BranchSoundness) (encode : BranchCompleteness)
+    (decision : BoundedRealDecision) (compiler : CompilerBound) : PolynomialIsohedralRecognition := by
+  obtain ⟨m,C,k,h⟩ := compiler sentence_bounds (fun f => f.val.TrueAt (fun _ => 0)) decision
   refine ⟨m,C,k,?_⟩
   intro P s hs hc
   obtain ⟨b,ht,hb⟩ := h s
-  exact ⟨b,ht,hb.trans (sentence_correct P s hs hc)⟩
+  exact ⟨b,ht,hb.trans (sentence_correct_of_bridges extract decode encode P s hs hc)⟩
 
 end IsohedralPolycube

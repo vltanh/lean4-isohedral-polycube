@@ -1,9 +1,7 @@
-# Isohedral polycube tilings
+# Recognizing isohedral polycube tilings
 
-An explicitly listed face-connected polycube can be tested in polynomial time for a tile-transitive tiling of Euclidean three-space. The result allows arbitrary rigid motions, reflections and partial face contacts. It answers Open Problem 3 in Andrew Winslow’s 2018 survey.
+An isohedral tiling covers Euclidean three-space with congruent tiles whose interiors are disjoint, and every tile can be moved to every other by a symmetry of the whole tiling. Andrew Winslow asked whether polynomial time suffices to recognize polycubes admitting such a tiling. This repository contains a proposed algorithm and an uncompiled Lean draft. The unconditional polynomial-time recognition theorem remains open in this formalization. [Winslow, Open Problem 3](https://andrewwinslow.com/papers/polyprobs-dlt18.pdf) · [Proposed proof](paper/isohedral-polycubes.md)
 
-- [Mathematical argument and references](paper/isohedral-polycubes.md)
-- [Lean formalization and remaining proof obligations](FORMALIZATION.md)
-- [Recognition theorem in the Turing-machine bit-cost model](IsohedralPolycube/Recognition.lean)
+The main draft gives an exact geometric test for a **supplied lattice frame** with explicit bounds. Coverage on one fundamental cell and packing at the enumerated relative offsets are equivalent to coverage and packing of the whole orbit. With the stated action on the representatives, the orbit is tile-transitive. A separate theorem justifies testing the interiors of individual voxels for collisions, including under arbitrary rotations and reflections. [Geometric statements](Challenge.lean)
 
-The mathematical result is a proposed proof awaiting independent review. The Lean code is an uncompiled draft.
+The search draft bounds the variable identifiers, degree and quantifier depth of a concrete real formula and counts the integer offsets it enumerates. The end-to-end draft connects that formula to a polynomial-time binary Turing machine under five explicit hypotheses. These include extracting a bounded frame from every isohedral tiling and implementing the required algorithms within their time bounds. [Search statements](EncodingChallenge.lean) · [Conditional statements](RecognitionChallenge.lean) · [Proof status](FORMALIZATION.md)

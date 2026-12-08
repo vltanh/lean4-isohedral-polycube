@@ -1,1 +1,3 @@
-import IsohedralPolycube.Recognition
+module
+
+public import IsohedralPolycube.Recognition

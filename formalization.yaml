@@ -1,0 +1,78 @@
+version: "v0.4"
+project:
+  name: "Bounded lattice tests and a conditional reduction for isohedral polycube recognition"
+  description: >-
+    A lattice frame prescribes finitely many rigid representatives in Euclidean three-space.
+    Under explicit bounds, coverage of its fundamental cell and packing at bounded integer
+    offsets characterize global coverage and packing of its orbit. A compatible action on the
+    representatives gives an isohedral tiling. For any two rigidly placed finite voxel unions,
+    packing their interiors is equivalent to packing the open voxels. A second group of
+    results bounds the syntax of a real search sentence and counts its integer offsets.
+    End-to-end polynomial-time recognition on valid explicit voxel lists is conditional on
+    frame extraction, soundness and completeness of the formula, bounded real decision,
+    and polynomial-time compilation.
+  authors: ["The-Anh Vu-Le"]
+  license: "Apache-2.0"
+  responsible_maintainers: ["The-Anh Vu-Le"]
+classification:
+  arxiv: ["math.MG", "cs.CG"]
+  msc2020: ["52C22", "68U05"]
+sources:
+  - title: "Recognizing isohedral polycubes in polynomial time"
+    type: original-proof
+    relationship: other
+    location: "paper/isohedral-polycubes.md, sections 1–3 and the finite-formula section"
+    note: "Companion manuscript with a proposed algorithm for the unrestricted problem and the bounded-frame arguments used here."
+  - title: "Some Open Problems in Polyomino Tilings"
+    authors: ["Andrew Winslow"]
+    type: paper
+    relationship: background
+    id: "https://andrewwinslow.com/papers/polyprobs-dlt18.pdf"
+    location: "DLT 2018, Open Problem 3"
+    note: "Poses the polynomial-time recognition question for three-dimensional polycubes."
+  - title: "The Polytope-Collision Problem"
+    authors: ["Shaull Almagor", "Joël Ouaknine", "James Worrell"]
+    type: paper
+    relationship: background
+    id: "https://shaull.github.io/pub/AOW17.pdf"
+    location: "Theorem 2"
+    note: "A fixed-variable quantitative real decision bound motivates the machine-complexity hypothesis."
+related_formalizations: []
+status:
+  scope: >-
+    The geometry and encoding configurations compare five results, and the recognition configuration
+    compares two conditional implications. Draft proof terms have zero placeholders in the Solution
+    import closure. The three independent challenge modules have three, two and two statement
+    placeholders, respectively. The five named premises of unrestricted recognition are open.
+    Compilation and Comparator verification are pending.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: []
+automation:
+  methods:
+    - method: agent
+      models: ["GPT-6 Astra Pro"]
+      framework: "ChatGPT"
+      tool_setup: "Source-level Lean and Mathlib inspection, static configuration and proof-surface checks."
+      prompting_notes: "The maintainer requested an uncompiled draft organized for Palomar review."
+  notes: "AI agents drafted and statically reviewed the statements and proof scripts."
+fidelity:
+  divergences: >-
+    The geometric statements assume a bounded frame and, for transitivity, an action table.
+    Coverage is a universal condition on real points. The recognition result assumes five
+    named bridges. The machine theorem uses explicit voxel lists and excludes invalid
+    encodings from its correctness promise. The exposed-face extension is informal.
+review:
+  status: "self-assessed, uncompiled"
+  notes: "Statement scopes, dependencies and named hypotheses were examined at source level. Independent mathematical review and kernel verification are pending."
+alignment:
+  namespace: "IsohedralPolycube"
+  statements:
+    - {source: "Bounded cover and packing tests", lean: "IsohedralPolycube.Frame.indexedChecks_iff_cover_pack", module: "Solution", status: "uncompiled draft"}
+    - {source: "Action of the representatives", lean: "IsohedralPolycube.Frame.indexedChecks_isohedral", module: "Solution", status: "uncompiled draft"}
+    - {source: "Packing test for strict voxel interiors", lean: "IsohedralPolycube.Search.rigid_disjoint_openVoxels_iff", module: "Solution", status: "uncompiled draft"}
+    - {source: "Search formula complexity", lean: "IsohedralPolycube.Search.syntax_bounds", module: "Solution", status: "uncompiled draft"}
+    - {source: "Size of the bounded lattice search", lean: "IsohedralPolycube.Search.shifts_length", module: "Solution", status: "uncompiled draft"}
+    - {source: "Equivalence of the real formula and tiling existence", lean: "IsohedralPolycube.sentence_correct_of_bridges", module: "Solution", status: "conditional draft"}
+    - {source: "Polynomial-time recognition on explicit voxel lists", lean: "IsohedralPolycube.polynomialIsohedralRecognition_of_bridges", module: "Solution", status: "conditional draft"}
+acknowledgements: "Lean, Mathlib and the Palomar submission template."

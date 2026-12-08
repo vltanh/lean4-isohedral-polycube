@@ -1,21 +1,30 @@
-# Lean formalization
+# Lean draft and proof scope
 
-The manuscript proves the recognition bound for an explicit face-connected polycube. The Lean project is an uncompiled proof draft. The entry theorem `IsohedralPolycube.polynomialIsohedralRecognition` quantifies over ordinary single-tape deterministic Turing machines, a polynomial step bound in the binary input length, and all valid voxel lists. The output bit decides existence of an isohedral Euclidean tiling. Reflection, off-grid alignment and partial-face contact are allowed by the tiling definition.
+The open recognition problem takes a nonempty face-connected polycube given as a duplicate-free list of integer voxel centres. It allows arbitrary Euclidean isometries, including reflections, and partial face contacts. The target asks for one binary Turing machine with a polynomial time bound in the encoded bit length, correct on every such input. Its exact Lean statement is the proposition `PolynomialIsohedralRecognition`. The manuscript proposes a proof. The draft provides proof terms for the following component results and an implication to the target.
 
-| File | Contents |
+| Comparator configuration | Theorems with draft proof terms | Mathematical content |
+| --- | --- | --- |
+| [Geometry](comparator.json) | `Frame.indexedChecks_iff_cover_pack`, `Frame.indexedChecks_isohedral` | For a prescribed lattice basis, rigid representatives and supplied bounds, coverage on the half-open cell and packing over offsets in the coordinate box of radius 200000n characterize global coverage and packing. A supplied action table gives transitivity. |
+| [Geometry](comparator.json) | `Search.rigid_disjoint_openVoxels_iff` | For any two finite voxel unions and any two rigid placements, a pair of strict voxel interiors intersect exactly when the interiors of the whole sets intersect. Internal shared faces are allowed. |
+| [Search encoding](search-comparator.json) | `Search.syntax_bounds`, `Search.shifts_length` | The constructed formula has maximum variable identifier at most 596, atomic polynomial degree at most 10 and quantifier depth at most 597. The length of the integer shift list is exactly (2m+1)³. |
+| [Conditional recognition](recognition-comparator.json) | `sentence_correct_of_bridges`, `polynomialIsohedralRecognition_of_bridges` | The first theorem derives equivalence of formula truth and existence of a tiling from three geometric premises. The second derives the recognition target with two additional machine-complexity premises. |
+
+All names in the table have the prefix `IsohedralPolycube.`. Coverage still quantifies over real points in the fundamental cell. The frame bounds and the transport equation for the action also contain universal hypotheses. A checked verifier for finite certificate data would need additional proofs interpreting those hypotheses. The finite shift bound counts integer offsets.
+
+## What remains for unconditional recognition
+
+| Lean proposition | Proof still needed |
 | --- | --- |
-| `IsohedralPolycube/Geometry.lean` | Definition of Euclidean tilings, finite representatives, shift localization, action on all tile indices, packing and coverage. `Frame.sound` derives an infinite tile-transitive tiling from the local checks and action table. |
-| `IsohedralPolycube/Sentence.lean` | Explicit syntax and semantics for the bounded real sentence. `branch` builds the basis, rigid motion, covering, packing, lattice preservation and coset action conditions. |
-| `IsohedralPolycube/Bounds.lean` | Structural proof of uniform bounds for every term and formula built by the search. The maximum variable index is 596, degree is at most 10 and quantifier depth is at most 597. |
-| `IsohedralPolycube/Membership.lean` | Evaluates the generated membership formula against the centred Euclidean polycube and the union of its open voxel interiors. |
-| `IsohedralPolycube/Recognition.lean` | Basis-length arithmetic, orbit-to-local implications, both directions of the recognition statement, a binary input encoding and a concrete Turing-machine step semantics. |
+| `FrameExtraction` | Extract a bounded translation lattice, at most 48 representatives, the covolume and a compatible action from an arbitrary isohedral tiling. This includes the crystallographic group and lattice-reduction arguments. |
+| `BranchSoundness` | Construct an admissible frame, coordinate bounds, global action and local checks from a satisfying valuation for a branch. The closed/open membership and rigid voxel packing lemmas supply part of this step. |
+| `BranchCompleteness` | Convert an extracted crystal into a satisfying valuation, with one representative permutation and a single integer correction valid on each entire tile. |
+| `BoundedRealDecision` | Realize quantitative real decision for the specified bounded formulas as a polynomial-time machine on their binary encodings. |
+| `CompilerBound` | Establish polynomial-time precomposition with the concrete voxel-to-formula map in the stated tape model, accounting for rational bit lengths, output length and simulation costs. |
 
-## Remaining Lean obligations
+These five propositions occur as hypotheses of the conditional theorems. Their definitions contain no proof assumptions or custom axioms. The [manuscript](paper/isohedral-polycubes.md) describes a route to each. The full result is a promise problem on valid voxel lists. The manuscript's extension to lists of exposed faces is informal.
 
-The following declarations contain `sorry`. Their mathematical arguments are in the manuscript. Other proof terms have not yet been elaborated and may need API or tactic changes.
+## Checking the draft
 
-- `extractFrame` needs the crystallographic orbit extraction, the point-group bound, volume accounting and the projected basis construction. `gramBounds` supplies the scalar bounds after the successive length inequalities.
-- `decodeBranch` and `encodeBranch` connect the implemented formula syntax to Euclidean linear isometries, whole-tile equality and the bounded lattice shifts. `member_closed` and `member_open` supply the low-level semantics for the voxel predicates. `shifts_length` gives the exact cubic size of the offset list. The setwise action and finite-to-infinite geometry are separate proof terms.
-- `renegar` is the external real-algebraic decision theorem in the chosen bit-cost model. `precomposeCompiler` needs the polynomial-time Turing implementation of the explicit syntax builder and composition. Its large constants make this a complexity upper bound of theoretical interest.
+The three statement modules import Mathlib independently. Each configuration uses `Solution.lean`, whose project imports lead to proof implementations independent of those statement modules. The intentional proof placeholders occur only in the three statement modules. The proof sources use Mathlib and ordinary Lean tactics. The project pins the Lean toolchain, Mathlib and transitive packages. [Lake configuration](lakefile.toml) · [Dependency lock](lake-manifest.json) · [Formalization metadata](formalization.yaml)
 
-With the pinned toolchain and dependencies available, `lake build` elaborates the package. A successful build with these five `sorry` declarations would check the surrounding proof terms while retaining the listed obligations.
+For a kernel check, run `lake build` with the pinned toolchain and run Comparator separately with each configuration above. Compilation, Comparator, and Palomar review are pending for this draft.

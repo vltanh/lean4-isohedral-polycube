@@ -1,6 +1,6 @@
 # Recognizing isohedral polycubes in polynomial time
 
-**Research note · December 8, 2026.** This is a proposed proof of a positive answer to Andrew Winslow’s Open Problem 3. I found no previous proof of the three-dimensional complexity bound in the literature searched. Independent mathematical review is pending.
+**Research note · December 8, 2026.** This is a proposed proof of a positive answer to Andrew Winslow’s Open Problem 3. I found no previous proof of the three-dimensional complexity bound in the literature searched. Independent mathematical review is pending. The Lean draft covers bounded-frame geometry and search syntax. Its end-to-end recognition theorem assumes five bridges detailed in the [formalization notes](../FORMALIZATION.md).
 
 **Claim.** Given a face-connected list of $n$ unit lattice cubes forming a polycube $P$, one can decide in polynomial time whether congruent copies tile Euclidean three-space isohedrally. Isohedral means that for any two tiles, a symmetry of the entire tiling takes one to the other. The decision allows arbitrary Euclidean placements, reflections, and partial face contacts. [Winslow, problem statement, p. 2](https://andrewwinslow.com/papers/polyprobs-dlt18.pdf)
 
