@@ -92,6 +92,10 @@ $7\times7\times7$, because each axis period must be a multiple of seven.
 It has $49$ star representatives modulo its periods, with copies extending
 across its faces.
 
+The default C++ run returns `yes` with this basis. The test suite checks the
+basis and the distinct voxel residues exactly. [Star input](examples/star.json) ·
+[Witness test](test_solver.py)
+
 ![The seven-cube star and a layer of its tiling, with the centre star outlined.](../docs/figures/star-tiling.png)
 
 The star cannot tile a rectangular box. A voxel reaching a corner of the
@@ -108,8 +112,8 @@ cannot be covered by disjoint translates. The test enumerates every integer
 placement that reaches one of these centres. The obstruction applies to all
 placements with parallel voxel axes. A translate of the sampling lattice
 that avoids tile boundaries picks one point from each unit cube and turns
-any such tiling into a tiling on the integer grid. The real search returns
-`unknown` within the default budget. [Star input](examples/star.json) ·
+any such tiling into a tiling on the integer grid. The real search on the
+clipped cube returns `unknown` within the default budget.
 [Clipped cube input](examples/clipped-cube.json) · [Grid check](test_solver.py)
 
 ## The quarter-turn tile
