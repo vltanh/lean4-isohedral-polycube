@@ -148,4 +148,16 @@ theorem Frame.bounds_of_frobenius {q : ℕ} (F : Frame q) (P : Polycube)
     have hh : |(z k : ℝ)| ≤ ‖zvec z‖ := coordinate_of_norm (zvec z) k
     linarith
 
+/-- Every point in the half-open basis cell has Euclidean norm at most
+twice the Frobenius bound of the basis. -/
+theorem Frame.norm_le_of_mem_cell {q : ℕ} (F : Frame q) {x : V} (hx : x ∈ F.cell)
+    {D : ℝ} (hD : 0 ≤ D)
+    (hB : (∑ j : Axis, ‖F.basis (EuclideanSpace.single j (1 : ℝ))‖^2) ≤ D^2) :
+    ‖x‖ ≤ 2*D := by
+  have coord (j : Axis) : |F.basis.symm x j| ≤ 1 := by
+    rw [abs_of_nonneg (hx j).1]
+    exact (hx j).2.le
+  have h := frobenius_box F.basis (F.basis.symm x) (by norm_num : (0:ℝ) ≤ 1) hD coord hB
+  simpa only [F.basis.apply_symm_apply, one_mul] using h
+
 end IsohedralPolycube

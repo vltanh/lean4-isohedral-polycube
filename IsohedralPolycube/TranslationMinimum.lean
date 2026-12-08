@@ -53,7 +53,7 @@ theorem disjoint_translation_norm_ge_one (s : Finset Z3) (hs : s.Nonempty) (v : 
   change (c i - (1/2:ℝ)*v i) + v i = c i + (1/2:ℝ)*v i
   ring
 
-private theorem translation_fixing_shape {P : Polycube} {v : V}
+theorem translation_fixing_shape {P : Polycube} {v : V}
     (fixed : translate v (shape P.cells) = shape P.cells) : v = 0 := by
   by_contra hv
   have nv := norm_pos_iff.mpr hv

@@ -47,7 +47,7 @@ private theorem has_interior (P : Polycube) : (interior (shape P.cells)).Nonempt
     norm_num
   exact ⟨x, interior_maximal (openVoxels_subset_shape P.cells) (isOpen_openVoxels P.cells) h⟩
 
-private theorem action_of_images {q : ℕ} (F : Frame q) (P : Polycube)
+theorem action_of_images {q : ℕ} (F : Frame q) (P : Polycube)
     (lin : ∀ i : Fin q, ∃ a : Z3 ≃+ Z3, ∀ x z, F.move i (x + F.shift z) = F.move i x + F.shift (a z))
     (pack : ∀ t u, t ≠ u → Disjoint (interior (F.tile (shape P.cells) t)) (interior (F.tile (shape P.cells) u)))
     (images : ∀ i : Fin q, ∃ σ : Equiv.Perm (Fin q), ∀ j : Fin q, ∃ z : Z3,

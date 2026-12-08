@@ -290,4 +290,35 @@ theorem sentence_atoms_le_input_bits (s : List Z3) :
       ((400000*(voxelsCode s).length+1)^3) 48 := by
   sorry
 
+open Search
+
+/-- Prefix codes for terms and formulas. Rational constants include a signed
+binary numerator and an unsigned, positive, binary denominator. -/
+def termCode : Term → Word
+  | .var i => [false,false] ++ natCode i
+  | .const r => [false,true] ++ intCode r.num ++ natCode r.den
+  | .add a b => [true,false] ++ termCode a ++ termCode b
+  | .mul a b => [true,true] ++ termCode a ++ termCode b
+
+def formulaCode : Formula → Word
+  | .bot => natCode 0
+  | .eq a b => natCode 1 ++ termCode a ++ termCode b
+  | .le a b => natCode 2 ++ termCode a ++ termCode b
+  | .neg a => natCode 3 ++ formulaCode a
+  | .conj a b => natCode 4 ++ formulaCode a ++ formulaCode b
+  | .disj a b => natCode 5 ++ formulaCode a ++ formulaCode b
+  | .ex i a => natCode 6 ++ natCode i ++ formulaCode a
+
+/-- Every connective, binder, identifier, signed numerator and denominator in
+the *actual prefix code* is charged. The absolute constants are independent
+of the voxel list and the bound holds without the polycube promise. -/
+theorem sentence_encoding_polynomial :
+    ∃ C : ℕ, ∀ s : List Z3, (formulaCode (sentence s)).length ≤
+      C*((voxelsCode s).length+1)^153  := by
+  sorry
+
+/-- Different input lists have different bit encodings. -/
+theorem voxelsCode_injective : Function.Injective voxelsCode := by
+  sorry
+
 end IsohedralPolycube

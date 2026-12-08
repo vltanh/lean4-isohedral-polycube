@@ -123,6 +123,36 @@ structure LocalChecks (P : Set V) (n : ℕ) : Prop where
     Disjoint (interior (F.rep P i)) (interior (F.tile P (j,z)))
 
 end Frame
+/-- Qualitative first Bieberbach theorem in dimension three. For a properly
+discontinuous Euclidean group with relatively dense orbit, the set of linear
+parts is finite. There is no cardinality or lattice conclusion in the input. -/
+def BieberbachFiniteHolonomy3 : Prop :=
+  ∀ G : Subgroup Rigid,
+    (∀ R : ℝ, {g : Rigid | g ∈ G ∧ ‖g 0‖ ≤ R}.Finite) →
+    (∃ R : ℝ, ∀ x : V, ∃ g ∈ G, dist x (g 0) ≤ R) →
+    (Set.range (fun g : G => g.val.toRealLinearIsometryEquiv)).Finite
+
+/-- The qualitative first Bieberbach theorem suffices for all basis and
+index information used by the finite search. -/
+theorem crystallographicLattice_of_finiteHolonomy (h : BieberbachFiniteHolonomy3) :
+    CrystallographicLattice3 := by
+  sorry
+
+/-- For a valid voxel list, qualitative finiteness of the crystallographic
+point group suffices for exact geometric recognition by the real sentence. -/
+theorem sentence_correct_of_finiteHolonomy (h : BieberbachFiniteHolonomy3)
+    (P : Polycube) (s : List Z3) (hs : s.Nodup) (hc : s.toFinset = P.cells) :
+    (Search.sentence s).TrueAt (fun _ => 0) ↔ HasIsohedralTiling (shape P.cells) := by
+  sorry
+
+/-- Single-tape recognition from qualitative crystallographic finiteness,
+bounded real decision, and a polynomial-time writer for the exact sentence. -/
+theorem polynomialRecognition_of_finiteHolonomy
+    (h : BieberbachFiniteHolonomy3) (decision : BoundedRealDecision)
+    (writer : PolynomialWriter voxelsCode (fun s => formulaCode (Search.sentence s))) :
+    PolynomialIsohedralRecognition := by
+  sorry
+
 end IsohedralPolycube
 
 namespace IsohedralPolycube
@@ -601,6 +631,90 @@ in polynomial time if bounded frame extraction, bounded real decision, and
 polynomial-time compilation into the explicit formula all hold. -/
 theorem polynomialRecognition_of_extraction (extract : FrameExtraction)
     (decision : BoundedRealDecision) (compiler : CompilerBound) : PolynomialIsohedralRecognition := by
+  sorry
+
+/-- Two tapes have the same doubly infinite contents relative to their heads. -/
+structure Tape.Agrees (x y : Tape) : Prop where
+  leftEq : ∀ i : ℕ, x.left[i]?.join = y.left[i]?.join
+  readEq : x.here = y.here
+  rightEq : ∀ i : ℕ, x.right[i]?.join = y.right[i]?.join
+
+def Tape.input (w : Word) : Tape := ⟨[], w.head?, w.tail.map some⟩
+
+/-- A writer makes exactly `k` move/write steps before reaching a halt instruction. -/
+inductive Machine.Writes (m : Machine) : Fin (m.n+1) → Tape → ℕ → Tape → Prop where
+  | stop {s : Fin (m.n+1)} {t : Tape} {b : Bool} (h : m.rule s t.here = .halt b) : m.Writes s t 0 t
+  | step {s : Fin (m.n+1)} {t : Tape} {s' : Fin (m.n+1)} {c : Option Bool}
+      {r : Bool} {k : ℕ} {out : Tape} (h : m.rule s t.here = .step s' c r)
+      (tail : m.Writes s' (t.move c r) k out) : m.Writes s t (k+1) out
+
+/-- A polynomial-time writer in the same tape/state model used for recognition.
+It finishes with its head on the first output bit, surrounded by blank tape. -/
+def PolynomialWriter {A : Type} (input output : A → Word) : Prop :=
+  ∃ (m : Machine) (c k : ℕ), ∀ a, ∃ t out,
+    t ≤ c*((input a).length+1)^k ∧ m.Writes 0 (.input (input a)) t out ∧
+      out.Agrees (.input (output a))
+
+/-- The three-dimensional crystallographic group theorem. Its translation
+subgroup has rank three and index at most 48. The statement is independent
+of polycubes, choice of a reduced basis and real decision procedures. -/
+def CrystallographicLattice3 : Prop :=
+  ∀ G : Subgroup Rigid,
+    (∀ R : ℝ, {g : Rigid | g ∈ G ∧ ‖g 0‖ ≤ R}.Finite) →
+    (∃ R : ℝ, ∀ x : V, ∃ g ∈ G, dist x (g 0) ≤ R) →
+    ∃ A : V ≃ₗ[ℝ] V,
+      (∀ v : V, slide v ∈ G ↔ ∃ z : Z3, A (zvec z) = v) ∧
+      ∃ r : Fin 48 → G, ∀ g : G, ∃ i z, g.val = slide (A (zvec z)) * (r i).val
+
+/-- All tile-specific parts of bounded frame extraction follow from the
+rank and index theorem for crystallographic groups. -/
+theorem frameExtraction_of_lattice (latticeTheorem : CrystallographicLattice3) :
+    FrameExtraction  := by
+  sorry
+
+/-- Exact recognition of unrestricted isohedral tilings, conditional on the
+group-theoretic lattice input. -/
+theorem sentence_correct_of_lattice (latticeTheorem : CrystallographicLattice3)
+    (P : Polycube) (s : List Z3) (hs : s.Nodup) (hc : s.toFinset = P.cells) :
+    (Search.sentence s).TrueAt (fun _ => 0) ↔ HasIsohedralTiling (shape P.cells)  := by
+  sorry
+
+/-- Single-tape polynomial-time unrestricted recognition from the crystallographic
+rank and index theorem, bounded real decision and a writer for the actual sentence. -/
+theorem polynomialRecognition_of_lattice_and_writer
+    (latticeTheorem : CrystallographicLattice3) (decision : BoundedRealDecision)
+    (writer : PolynomialWriter voxelsCode (fun s => formulaCode (Search.sentence s))) :
+    PolynomialIsohedralRecognition  := by
+  sorry
+
+/-- Qualitative first Bieberbach theorem in dimension three. For a properly
+discontinuous Euclidean group with relatively dense orbit, the set of linear
+parts is finite. There is no cardinality or lattice conclusion in the input. -/
+def BieberbachFiniteHolonomy3 : Prop :=
+  ∀ G : Subgroup Rigid,
+    (∀ R : ℝ, {g : Rigid | g ∈ G ∧ ‖g 0‖ ≤ R}.Finite) →
+    (∃ R : ℝ, ∀ x : V, ∃ g ∈ G, dist x (g 0) ≤ R) →
+    (Set.range (fun g : G => g.val.toRealLinearIsometryEquiv)).Finite
+
+/-- The qualitative first Bieberbach theorem suffices for all basis and
+index information used by the finite search. -/
+theorem crystallographicLattice_of_finiteHolonomy (h : BieberbachFiniteHolonomy3) :
+    CrystallographicLattice3 := by
+  sorry
+
+/-- For a valid voxel list, qualitative finiteness of the crystallographic
+point group suffices for exact geometric recognition by the real sentence. -/
+theorem sentence_correct_of_finiteHolonomy (h : BieberbachFiniteHolonomy3)
+    (P : Polycube) (s : List Z3) (hs : s.Nodup) (hc : s.toFinset = P.cells) :
+    (Search.sentence s).TrueAt (fun _ => 0) ↔ HasIsohedralTiling (shape P.cells) := by
+  sorry
+
+/-- Single-tape recognition from qualitative crystallographic finiteness,
+bounded real decision, and a polynomial-time writer for the exact sentence. -/
+theorem polynomialRecognition_of_finiteHolonomy
+    (h : BieberbachFiniteHolonomy3) (decision : BoundedRealDecision)
+    (writer : PolynomialWriter voxelsCode (fun s => formulaCode (Search.sentence s))) :
+    PolynomialIsohedralRecognition := by
   sorry
 
 end IsohedralPolycube

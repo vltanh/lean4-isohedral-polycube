@@ -7,7 +7,10 @@
     "IsohedralPolycube.Search.rigid_disjoint_openVoxels_iff",
     "IsohedralPolycube.Polycube.shape_norm_le",
     "IsohedralPolycube.Frame.bounds_of_frobenius",
-    "IsohedralPolycube.tiling_translation_minimum"
+    "IsohedralPolycube.tiling_translation_minimum",
+    "IsohedralPolycube.isohedral_proper_cocompact_action",
+    "IsohedralPolycube.Frame.det_eq_of_cover_pack",
+    "IsohedralPolycube.periodic_frame_of_translation_cosets"
   ],
   "definition_names": [],
   "permitted_axioms": [

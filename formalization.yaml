@@ -9,7 +9,7 @@ project:
     encode every bounded crystal back into the actual coefficient variables. The
     input lists the voxels of a nonempty face-connected polycube. Arbitrary Euclidean
     tiling existence is equivalent to the formula under one remaining geometric
-    premise, extraction of a bounded crystal. The polynomial-time Turing machine
+    premise, finiteness of the set of linear parts of a crystallographic group. The polynomial-time Turing machine
     result additionally assumes bounded real decision and polynomial-time compilation.
   authors: ["The-Anh Vu-Le"]
   license: "Apache-2.0"
@@ -41,12 +41,13 @@ sources:
 related_formalizations: []
 status:
   scope: >-
-    Six geometry results, five syntax and size results, and nine semantic and
-    recognition results have draft proofs. The two directions between bounded
-    crystals and formula truth are implemented. Unrestricted recognition still
-    requires three named propositions. All 20 intentional statement placeholders
-    are confined to the three independent challenge modules. Compilation and
-    Comparator verification are pending.
+    The solution includes exact bounded-crystal equivalence, a proper cocompact
+    action from arbitrary tilings, a construction of the representative action,
+    covolume from periodic coverage and packing, lattice basis reduction, and
+    the exact word compiler with a polynomial output bound. Unrestricted
+    polynomial-time recognition is conditional on qualitative finiteness of the point group,
+    the time-bounded tape writer, and bounded real decision. Mechanical checks
+    of the Lean terms are pending.
   sorry_count: 0
   sorry_in_definitions: 0
   axioms: []
@@ -63,8 +64,8 @@ fidelity:
     The unconditional equivalence concerns a bounded crystallographic presentation,
     with unrestricted real placements and reflections. A positive formula always
     yields a tiling. The reverse implication from arbitrary isohedral tilings
-    assumes FrameExtraction. The Turing result further assumes BoundedRealDecision
-    and CompilerBound. Correctness is a promise on valid voxel lists. The
+    follows from qualitative point group finiteness. The Turing result further assumes
+    bounded real decision and a polynomial-time writer for the concrete formula. Correctness is a promise on valid voxel lists. The
     exposed-face input model remains informal.
 review:
   status: "self-assessed, uncompiled"
@@ -72,6 +73,17 @@ review:
 alignment:
   namespace: "IsohedralPolycube"
   statements:
+    - {source: "From finite point group to a full lattice of bounded index", lean: "IsohedralPolycube.crystallographicLattice_of_finiteHolonomy", module: "Solution", status: "conditional draft"}
+    - {source: "Geometric recognition from qualitative finiteness", lean: "IsohedralPolycube.sentence_correct_of_finiteHolonomy", module: "Solution", status: "conditional draft"}
+    - {source: "Polynomial recognition from finite holonomy and two machine inputs", lean: "IsohedralPolycube.polynomialRecognition_of_finiteHolonomy", module: "Solution", status: "conditional draft"}
+    - {source: "Proper cocompact symmetry action", lean: "IsohedralPolycube.isohedral_proper_cocompact_action", module: "Solution", status: "draft"}
+    - {source: "Covolume from covering and packing", lean: "IsohedralPolycube.Frame.det_eq_of_cover_pack", module: "Solution", status: "draft"}
+    - {source: "From translation cosets to actual tile representatives", lean: "IsohedralPolycube.periodic_frame_of_translation_cosets", module: "Solution", status: "draft"}
+    - {source: "Size of the expanded binary prefix code", lean: "IsohedralPolycube.sentence_encoding_polynomial", module: "Solution", status: "draft"}
+    - {source: "Unique decoding of the voxel list", lean: "IsohedralPolycube.voxelsCode_injective", module: "Solution", status: "draft"}
+    - {source: "Extraction from the crystallographic group theorem", lean: "IsohedralPolycube.frameExtraction_of_lattice", module: "Solution", status: "conditional draft"}
+    - {source: "Geometric recognition from the crystallographic theorem", lean: "IsohedralPolycube.sentence_correct_of_lattice", module: "Solution", status: "conditional draft"}
+    - {source: "Polynomial-time recognition from a lattice and tape machines", lean: "IsohedralPolycube.polynomialRecognition_of_lattice_and_writer", module: "Solution", status: "conditional draft"}
     - {source: "Bounded cover and packing tests", lean: "IsohedralPolycube.Frame.indexedChecks_iff_cover_pack", module: "Solution", status: "uncompiled draft"}
     - {source: "Action of the representatives", lean: "IsohedralPolycube.Frame.indexedChecks_isohedral", module: "Solution", status: "uncompiled draft"}
     - {source: "Packing test for strict voxel interiors", lean: "IsohedralPolycube.Search.rigid_disjoint_openVoxels_iff", module: "Solution", status: "uncompiled draft"}

@@ -3,3 +3,5 @@ module
 public import IsohedralPolycube.CrystalDecision
 public import IsohedralPolycube.TranslationMinimum
 public import IsohedralPolycube.InputSize
+public import IsohedralPolycube.GroupRecognition
+public import IsohedralPolycube.BinaryCompiler

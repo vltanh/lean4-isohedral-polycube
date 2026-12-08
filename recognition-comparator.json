@@ -10,7 +10,13 @@
     "IsohedralPolycube.sentence_sound",
     "IsohedralPolycube.sentence_iff_bounded_crystal",
     "IsohedralPolycube.sentence_correct_of_extraction",
-    "IsohedralPolycube.polynomialRecognition_of_extraction"
+    "IsohedralPolycube.polynomialRecognition_of_extraction",
+    "IsohedralPolycube.frameExtraction_of_lattice",
+    "IsohedralPolycube.sentence_correct_of_lattice",
+    "IsohedralPolycube.polynomialRecognition_of_lattice_and_writer",
+    "IsohedralPolycube.crystallographicLattice_of_finiteHolonomy",
+    "IsohedralPolycube.sentence_correct_of_finiteHolonomy",
+    "IsohedralPolycube.polynomialRecognition_of_finiteHolonomy"
   ],
   "definition_names": [],
   "permitted_axioms": [

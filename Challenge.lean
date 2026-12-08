@@ -190,4 +190,48 @@ theorem tiling_translation_minimum (P : Polycube) {ι : Type*} (T : ι → Set V
     (v : V) (hv : v ≠ 0) (image : ∃ j, T j = translate v (T base)) : 1 ≤ ‖v‖ := by
   sorry
 
+/-- An arbitrary isohedral tiling supplies a subgroup with finite sets of
+bounded-displacement symmetries, a uniformly dense orbit, and no nonzero
+translation shorter than one. The compact covering set is the closed ball
+of radius twice the voxel count. -/
+theorem isohedral_proper_cocompact_action (P : Polycube)
+    (h : HasIsohedralTiling (shape P.cells)) :
+    ∃ G : Subgroup Rigid,
+      (∀ R : ℝ, {g : Rigid | g ∈ G ∧ ‖g 0‖ ≤ R}.Finite) ∧
+      (∀ x : V, ∃ g ∈ G, dist x (g 0) ≤ 2*(P.cells.card : ℝ)) ∧
+      (∀ v : V, v ≠ 0 → slide v ∈ G → 1 ≤ ‖v‖) ∧
+      (∀ x : V, ∃ g ∈ G, x ∈ g '' shape P.cells) ∧
+      (∀ g ∈ G, ∀ k ∈ G, g '' shape P.cells ≠ k '' shape P.cells →
+        Disjoint (interior (g '' shape P.cells)) (interior (k '' shape P.cells)))  := by
+  sorry
+
+/-- In any full-rank lattice tiling by q representatives, the determinant of
+the basis equals q times the volume of one polycube. This uses coverage and
+disjoint interiors, without any norm, crystallographic symmetry or covolume
+hypotheses. -/
+theorem Frame.det_eq_of_cover_pack {q : ℕ} (F : Frame q) (P : Polycube)
+    (covers : ∀ x, ∃ j, x ∈ F.tile (shape P.cells) j)
+    (packs : ∀ u v, u ≠ v → Disjoint (interior (F.tile (shape P.cells) u))
+      (interior (F.tile (shape P.cells) v))) :
+    |LinearMap.det F.basis.toLinearMap| = (q*P.cells.card : ℕ)  := by
+  sorry
+
+/-- Starting with a group of tiling symmetries, a basis for its translations,
+and a cover of the group by at most 48 translation cosets, construct the
+finite frame, its action table and the indexed covering and packing. Tile
+stabilizers may identify distinct group cosets. -/
+theorem periodic_frame_of_translation_cosets (P : Polycube) (G : Subgroup Rigid)
+    (B : V ≃ₗ[ℝ] V)
+    (lattice : ∀ v : V, slide v ∈ G ↔ ∃ z : Z3, B (zvec z) = v)
+    (cosets : ∃ r : Fin 48 → G, ∀ g : G, ∃ i z, g.val = slide (B (zvec z)) * (r i).val)
+    (cover : ∀ x : V, ∃ g ∈ G, x ∈ g '' shape P.cells)
+    (packing : ∀ g ∈ G, ∀ k ∈ G, g '' shape P.cells ≠ k '' shape P.cells →
+      Disjoint (interior (g '' shape P.cells)) (interior (k '' shape P.cells))) :
+    ∃ (q : ℕ) (F : Frame q), q ≤ 48 ∧ F.basis = B ∧
+      Nonempty (F.ActionTable (shape P.cells)) ∧
+      (∀ x, ∃ t, x ∈ F.tile (shape P.cells) t) ∧
+      (∀ t u, t ≠ u → Disjoint (interior (F.tile (shape P.cells) t))
+        (interior (F.tile (shape P.cells) u)))  := by
+  sorry
+
 end IsohedralPolycube

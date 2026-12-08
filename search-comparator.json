@@ -6,7 +6,9 @@
     "IsohedralPolycube.Search.shifts_length",
     "IsohedralPolycube.Search.sentence_atom_bounds",
     "IsohedralPolycube.voxelsCode_length",
-    "IsohedralPolycube.sentence_atoms_le_input_bits"
+    "IsohedralPolycube.sentence_atoms_le_input_bits",
+    "IsohedralPolycube.sentence_encoding_polynomial",
+    "IsohedralPolycube.voxelsCode_injective"
   ],
   "definition_names": [],
   "permitted_axioms": [
