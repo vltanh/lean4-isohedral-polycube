@@ -1,7 +1,7 @@
 """Check CLI results and reconstruct the grid witnesses with exact rationals."""
 
 from fractions import Fraction
-from itertools import product
+from itertools import groupby, product
 import json
 from pathlib import Path
 import subprocess
@@ -101,18 +101,38 @@ result = solve(ring)
 check_grid_witness(ring, result)
 assert matrix(result["basis"]) == ((4, 0, 0), (0, 3, 0), (0, 0, 2))
 assert matrix(result["representatives"][1]["orientation"]) == ((-1, 0, 0), (0, 1, 0), (0, 0, -1))
+thick_ring = [(x, y, 2 * z + i) for x, y, z in ring for i in range(2)]
+check_grid_witness(thick_ring, solve(thick_ring))
 
-vlta = json.loads((HERE / "examples/vlta.json").read_text())
-check_grid_witness(vlta, solve(vlta))
-assert {(x % 2, y, z) for x, y, z in vlta} == set(product(range(2), range(23), range(7)))
+corner_code = json.loads((HERE / "examples/corner-code.json").read_text())
+check_grid_witness(corner_code, solve(corner_code))
+assert {(x % 2, y, z) for x, y, z in corner_code} == set(product(range(2), range(13), range(13)))
+raised = {(y, z) for x, y, z in corner_code if x == 2}
+assert raised & set(product((0, 12), repeat=2)) == {(0, 0)}
+edges = (
+    [(i, 0) for i in range(1, 12)],
+    [(12, i) for i in range(1, 12)],
+    [(i, 12) for i in range(11, 0, -1)],
+    [(0, i) for i in range(11, 0, -1)],
+)
+assert [tuple(len(list(run)) for present, run in groupby(spot in raised for spot in edge) if present)
+        for edge in edges] == [(1, 1, 1, 3), (1, 3, 1, 1), (3,), (1, 3)]
 
 ell = [[0, 0, 0], [1, 0, 0], [0, 1, 0]]
 check_grid_witness(ell, solve(ell))
 far_from_origin = [[10**40, -10**40, -1], [10**40, -10**40, 0]]
 check_grid_witness(far_from_origin, solve(far_from_origin))
 
-shell = [cell for cell in product(range(3), repeat=3) if cell != (1, 1, 1)]
+shell = json.loads((HERE / "examples/unit-cavity.json").read_text())
 assert solve(shell) == {"status": "no", "reason": "enclosed unit cavity"}
+shell_with_arms = shell + [tuple(k if j == axis else 2 for j in range(3))
+                           for axis in range(3) for k in range(3, 20)]
+assert solve(shell_with_arms) == {"status": "no", "reason": "enclosed unit cavity"}
+large_shell = json.loads((HERE / "examples/large-cavity.json").read_text())
+assert solve(large_shell) == {
+    "status": "no",
+    "reason": "enclosed cavity volume 512 leaves remainder 24 modulo tile volume 488",
+}
 assert solve([[0, 0, 0], [1, 0, 0]], "--real-only")["status"] == "yes"
 assert solve(shell, "--real-only", "--timeout-ms", "1", code=2)["status"] == "unknown"
 for invalid in ([], [[0, 0, 0], [0, 0, 0]], [[0, 0, 0], [1, 1, 0]], [[1.5, 0, 0]]):

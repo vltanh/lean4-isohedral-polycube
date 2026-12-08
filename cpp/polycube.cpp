@@ -124,25 +124,86 @@ bool has_unit_cavity(const Polycube& tile, Clock::time_point deadline) {
     return false;
 }
 
-std::optional<Witness> box_tiling(const Polycube& tile, Clock::time_point deadline) {
-    const auto n = static_cast<Integer>(tile.cells.size());
+Cell box_extents(const Polycube& tile) {
     Cell extents{1, 1, 1};
     for (const auto& cell : tile.cells) {
         for (int i = 0; i < 3; ++i) extents[i] = std::max(extents[i], cell[i] + 1);
     }
-    // Clamp the product at 2n, so large bounding boxes never overflow.
+    return extents;
+}
+
+std::optional<Integer> box_volume(const Cell& extents, Integer limit) {
     Integer volume = 1;
     for (Integer extent : extents) {
-        if (volume > 2 * n / extent) return std::nullopt;
+        if (volume > limit / extent) return std::nullopt;
         volume *= extent;
     }
+    return volume;
+}
+
+std::optional<Integer> incompatible_cavity(const Polycube& tile, const Cell& extents,
+                                           Clock::time_point deadline) {
+    if (*std::min_element(extents.begin(), extents.end()) < 3) return std::nullopt;
+    const auto n = static_cast<Integer>(tile.cells.size());
+    const auto volume = box_volume(extents, std::min<Integer>(8 * n, 1000000));
+    if (!volume) {
+        if (has_unit_cavity(tile, deadline)) return 1;
+        return std::nullopt;
+    }
+    if (*volume == n) return std::nullopt;
+
+    const auto index = [&](const Cell& c) { return (c[0] * extents[1] + c[1]) * extents[2] + c[2]; };
+    std::vector<unsigned char> visited(*volume, 0);
+    for (const auto& c : tile.cells) visited[index(c)] = 1;
+    std::vector<Cell> pending;
+    for (Integer x = 1; x < extents[0] - 1; ++x) {
+        for (Integer y = 1; y < extents[1] - 1; ++y) {
+            for (Integer z = 1; z < extents[2] - 1; ++z) {
+                check_time(deadline);
+                const Cell seed{x, y, z};
+                if (visited[index(seed)]) continue;
+                visited[index(seed)] = 1;
+                pending.push_back(seed);
+                Integer size = 0;
+                bool exterior = false;
+                while (!pending.empty()) {
+                    check_time(deadline);
+                    const auto cell = pending.back();
+                    pending.pop_back();
+                    ++size;
+                    for (const auto& direction : directions) {
+                        const auto next = add(cell, direction);
+                        bool in_box = true;
+                        for (int i = 0; i < 3; ++i) in_box &= 0 <= next[i] && next[i] < extents[i];
+                        if (!in_box) {
+                            exterior = true;
+                            continue;
+                        }
+                        const auto k = index(next);
+                        if (visited[k]) continue;
+                        visited[k] = 1;
+                        pending.push_back(next);
+                    }
+                }
+                // A bounded component must be filled by whole copies of volume n.
+                if (!exterior && size % n != 0) return size;
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<Witness> box_tiling(const Polycube& tile, const Cell& extents, Clock::time_point deadline) {
+    const auto n = static_cast<Integer>(tile.cells.size());
+    const auto volume = box_volume(extents, 2 * n);
+    if (!volume) return std::nullopt;
     IntMatrix basis{};
     for (int i = 0; i < 3; ++i) basis[i][i] = extents[i];
     const Vec<std::string> zero{"0", "0", "0"};
     auto base = base_placement();
     base.tile_action.push_back({0, zero});
-    if (volume == n) return Witness{strings(basis), {base}};
-    if (volume != 2 * n) return std::nullopt;
+    if (*volume == n) return Witness{strings(basis), {base}};
+    if (*volume != 2 * n) return std::nullopt;
 
     auto symmetries = signed_permutations();
     const IntMatrix half_turn{{{-1, 0, 0}, {0, -1, 0}, {0, 0, 1}}};
@@ -224,8 +285,14 @@ std::optional<Witness> lattice_tiling(const Polycube& tile, Clock::time_point de
 Result recognize(const Polycube& tile, Clock::time_point deadline, bool real_only) {
     try {
         if (!real_only) {
-            if (has_unit_cavity(tile, deadline)) return {"no", "enclosed unit cavity"};
-            if (auto witness = box_tiling(tile, deadline)) return {"yes", "", std::move(*witness)};
+            const auto extents = box_extents(tile);
+            if (const auto size = incompatible_cavity(tile, extents, deadline)) {
+                if (*size == 1) return {"no", "enclosed unit cavity"};
+                const auto n = static_cast<Integer>(tile.cells.size());
+                return {"no", "enclosed cavity volume " + std::to_string(*size) + " leaves remainder " +
+                        std::to_string(*size % n) + " modulo tile volume " + std::to_string(n)};
+            }
+            if (auto witness = box_tiling(tile, extents, deadline)) return {"yes", "", std::move(*witness)};
             if (auto witness = lattice_tiling(tile, deadline)) return {"yes", "", std::move(*witness)};
         }
         return real_search(tile, deadline);

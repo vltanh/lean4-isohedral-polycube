@@ -36,6 +36,9 @@ representative, and the symmetries that map between them.
 A polycube with a square through-hole also tiles. Each copy fills the other's
 hole with a peg. [Illustrated example](cpp/README.md#a-polycube-with-a-through-hole)
 
+[Corner-code tile](cpp/README.md#a-tile-with-a-corner-code) ·
+[Polycubes that cannot tile](cpp/README.md#polycubes-that-cannot-tile)
+
 ## Definitions
 
 A `Polycube` is a nonempty finite set of integer voxel centres connected through shared

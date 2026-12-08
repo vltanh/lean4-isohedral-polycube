@@ -1,4 +1,4 @@
-"""Draw an embossed VLTA polycube and the fit between vertical translates."""
+"""Draw the corner-marked polycube and the fit between vertical translates."""
 
 from itertools import product
 import json
@@ -9,16 +9,12 @@ import sys
 import cairo
 
 HERE = Path(__file__).resolve().parent
-WIDTH, HEIGHT = 1440, 532
+WIDTH, HEIGHT = 1220, 596
+SIDE = 13
 BASE = ("#A7BECF", "#809CB3", "#E4EDF4")
 RELIEF = ("#C87239", "#A6522A", "#F6B979")
 STACK = ("#2983AD", "#176487", "#76C7DE")
-LETTERS = (
-    ("#...#", "#...#", "#...#", ".#.#.", "..#.."),
-    ("#..", "#..", "#..", "#..", "###"),
-    ("#####", "..#..", "..#..", "..#..", "..#.."),
-    (".###.", "#...#", "#####", "#...#", "#...#"),
-)
+MORSE = ("...-", ".-..", "-", ".-")
 
 renderer = run_path(str(HERE / "polycube-tiling.py"))
 color, path, text = renderer["color"], renderer["path"], renderer["text"]
@@ -26,9 +22,23 @@ draw_voxels = renderer["draw_voxels"]
 
 
 def heights():
-    rows = ["." + ".".join(row) + "." for row in zip(*LETTERS)]
-    border = "." * len(rows[0])
-    return [tuple(int(ch == "#") for ch in row) for row in (border, *rows, border)]
+    edge = SIDE - 1
+    centre = SIDE // 2
+    board = [[int(abs(column - centre) + abs(row - centre) in (0, 1, 3, 4))
+              for column in range(SIDE)] for row in range(SIDE)]
+    board[0][0] = 1
+    clockwise = (
+        [(0, column) for column in range(SIDE)],
+        [(row, edge) for row in range(SIDE)],
+        [(edge, column) for column in reversed(range(SIDE))],
+        [(row, 0) for row in reversed(range(SIDE))],
+    )
+    for code, side in zip(MORSE, clockwise):
+        marks = "0".join("1" if ch == "." else "111" for ch in code)
+        start = (SIDE - len(marks)) // 2
+        for bit, (row, column) in zip(marks, side[start:]):
+            board[row][column] = int(bit)
+    return board
 
 
 def polycube(board):
@@ -49,7 +59,7 @@ def draw_plan(ctx, board):
     size = 25
     for row, line in enumerate(board):
         for column, raised in enumerate(line):
-            square(ctx, 42 + column * size, 49 + row * size, size,
+            square(ctx, 55 + column * size, 38 + row * size, size,
                    RELIEF[0] if raised else BASE[2])
 
 
@@ -68,14 +78,14 @@ def draw_relief(ctx, tile):
 
     def on_page(point):
         x, y = project(*point)
-        return 1042 + 27 * (x - mid_x), 137 + 27 * (y - mid_y)
+        return 806 + 31 * (x - mid_x), 201 + 31 * (y - mid_y)
 
     draw_voxels(ctx, voxels, on_page)
 
 
 def draw_section(ctx, line):
-    size = 25
-    left, top = 42, 341
+    size = 20
+    left, top = 55, 452
     for column, s in enumerate(line):
         for offset, palette in ((0, RELIEF), (2, STACK)):
             for depth in (s + offset, s + offset + 1):
@@ -98,7 +108,7 @@ def main():
         triples = ",\n".join("  " + json.dumps(voxel) for voxel in tile)
         print("[\n" + triples + "\n]")
         return
-    example = HERE.parent.parent / "cpp/examples/vlta.json"
+    example = HERE.parent.parent / "cpp/examples/corner-code.json"
     assert set(map(tuple, json.loads(example.read_text()))) == set(tile)
     assert {(depth % 2, column, row) for depth, column, row in tile} == set(
         product(range(2), range(len(board[0])), range(len(board)))
@@ -111,7 +121,7 @@ def main():
     ctx.set_line_cap(cairo.LINE_CAP_ROUND)
     color(ctx, "#F8FAFC")
     ctx.paint()
-    for line in (((656, 46), (656, 257)), ((42, 297), (1398, 297))):
+    for line in (((435, 40), (435, 372)), ((55, 420), (1165, 420))):
         path(ctx, line)
         color(ctx, "#D9E3ED")
         ctx.set_line_width(1.25)
@@ -119,13 +129,12 @@ def main():
 
     draw_plan(ctx, board)
     draw_relief(ctx, tile)
-    draw_section(ctx, board[3])
-    text(ctx, "Top view", 329, 266, 23, "#172D44", bold=True)
-    text(ctx, "Raised letters on the tile", 1042, 266, 23, "#172D44", bold=True)
-    text(ctx, "A section through the relief", 329, 500, 23, "#172D44", bold=True)
-    text(ctx, "How the tiles stack", 1027, 376, 29, "#172D44", bold=True)
-    text(ctx, "The raised cubes fit into the recesses of the next copy.", 1027, 414, 20, "#486078")
-    text(ctx, "The pattern repeats every two cubes in this direction.", 1027, 446, 20, "#486078")
+    draw_section(ctx, board[SIDE // 2])
+    text(ctx, "Top view", 217, 394, 23, "#172D44", bold=True)
+    text(ctx, "Corner-code tile", 806, 394, 23, "#172D44", bold=True)
+    text(ctx, "A section through the tile", 185, 578, 21, "#172D44", bold=True)
+    text(ctx, "How the tiles stack", 800, 489, 28, "#172D44", bold=True)
+    text(ctx, "Raised cubes fit into the recesses of the next copy.", 800, 527, 20, "#486078")
 
     surface.write_to_png(str(Path(__file__).with_suffix(".png")))
 

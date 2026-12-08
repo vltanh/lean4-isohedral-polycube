@@ -74,35 +74,60 @@ cpp/isohedral-polycube cpp/examples/polycube-with-hole.json
 
 [Example input](examples/polycube-with-hole.json) · [Figure source](../docs/figures/polycube-with-hole.py)
 
-## VLTA in relief
+## A tile with a corner code
 
-The top face spells **VLTA** in raised cubes. The corresponding recesses on
-the underside fit the raised cubes of the copy below. At each position in the
-$23\times7$ footprint, the tile contains two consecutive unit cubes along the
-first coordinate axis. A letter shifts that pair up by one cube. The middle
-layer spans the footprint and connects the whole tile.
+Raised marks surround a diamond on the square tile. Each raised column has a
+matching recess underneath. Every column consists of two consecutive cubes,
+and the shared middle layer connects the tile.
 
-Each pair covers both residue classes modulo 2 in the first coordinate.
-Translating by the periods $(2,0,0)$, $(0,23,0)$ and $(0,0,7)$ covers space
-without overlapping interiors. The translations carry every copy to every
-other copy.
+Each column covers both residue classes modulo 2 in the first coordinate.
+The periods $(2,0,0)$, $(0,13,0)$ and $(0,0,13)$ tile space by translation and
+carry every copy to every other.
 
-![The VLTA voxel pattern, the embossed tile, and a cross-section of two copies stacked together.](../docs/figures/vlta-polycube.png)
+![Raised marks around the edges of a square tile, with a cross-section showing how the copies stack.](../docs/figures/corner-code.png)
+
+<details>
+<summary>Decoding key</summary>
+
+Start at the raised corner and read the edges clockwise from the top view.
+Skip the corner marker. Along each edge a single raised cube is a Morse dot,
+and a run of three is a dash. The four edges give `...-`, `.-..`, `-`, and `.-`,
+which decode to **VLTA**.
+
+</details>
 
 ```sh
-cpp/isohedral-polycube cpp/examples/vlta.json
+cpp/isohedral-polycube cpp/examples/corner-code.json
 ```
 
-[Example input](examples/vlta.json) · [Figure and voxel generator](../docs/figures/vlta-polycube.py)
+[Example input](examples/corner-code.json) · [Figure and voxel generator](../docs/figures/corner-code.py)
+
+## Polycubes that cannot tile
+
+A copy whose interior meets a sealed chamber must have its entire connected
+interior in that chamber. A tiling would therefore fill the chamber with whole
+copies, so the chamber volume must be a multiple of the tile volume. This
+obstruction applies to arbitrary congruent placements.
+
+| Polycube | Tile volume | Chamber volume | Obstruction |
+| --- | ---: | ---: | --- |
+| One-voxel-thick shell of a $3\times3\times3$ cube | 26 | 1 | A copy is too large for the chamber. [Input](examples/unit-cavity.json) |
+| One-voxel-thick shell of a $10\times10\times10$ cube | 488 | 512 | The volume leaves a remainder of 24 after one copy. [Input](examples/large-cavity.json) |
+
+```sh
+cpp/isohedral-polycube cpp/examples/unit-cavity.json
+cpp/isohedral-polycube cpp/examples/large-cavity.json
+```
 
 ## Search
 
-The solver first checks for a sealed unit cavity, boxes filled by a tile or
-by a tile and its symmetric complement, and translational tilings certified
-by residues in integer lattices. A unit cavity rules out a tiling because the
-connected interior of any tile that enters it must fit inside a unit volume,
-while the polycube has greater volume. The integer lattice search can stop at
-a work limit and pass the input to the real-algebraic search.
+The solver first checks sealed chambers for a volume obstruction, boxes filled
+by a tile or by a tile and its symmetric complement, and translational tilings
+certified by residues in integer lattices. A bounded grid scan finds sealed
+chambers by exploring face-connected empty voxels. When the box exceeds the
+scan budget, the chamber check looks for sealed unit cavities. The integer
+lattice search can stop at a work limit and pass the input to the real-algebraic
+search.
 
 The real search uses the manuscript's bounds on the number of representatives,
 the basis, its inverse, and the representative offsets. It permits arbitrary
