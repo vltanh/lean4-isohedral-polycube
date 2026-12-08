@@ -5,3 +5,7 @@ public import IsohedralPolycube.TranslationMinimum
 public import IsohedralPolycube.InputSize
 public import IsohedralPolycube.GroupRecognition
 public import IsohedralPolycube.BinaryCompiler
+public import IsohedralPolycube.PointElimination
+public import IsohedralPolycube.VoxelTapeReader
+public import IsohedralPolycube.CoefficientTable
+public import IsohedralPolycube.ProjectionSize

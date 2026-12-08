@@ -336,6 +336,12 @@ def Formula.depth : Formula → ℕ
   | .bot | .eq _ _ | .le _ _ => 0 | .neg a => a.depth
   | .conj a b | .disj a b => max a.depth b.depth | .ex _ a => a.depth+1
 
+def Formula.atoms : Formula → ℕ
+  | .bot => 0
+  | .eq _ _ | .le _ _ => 1
+  | .neg f | .ex _ f => f.atoms
+  | .conj f g | .disj f g => f.atoms + g.atoms
+
 end Search
 
 open Search
@@ -707,3 +713,247 @@ theorem polynomialRecognition_of_writer_and_decision (decision : BoundedRealDeci
   sorry
 
 end IsohedralPolycube
+
+namespace IsohedralPolycube.TwoWay
+
+inductive Action (Q : Type) where
+  | stop
+  | go (next : Q) (right : Bool) (emit : Option Bool)
+
+abbrev Program (Q : Type) := Q → Option Bool → Action Q
+
+inductive Run {Q : Type} (p : Program Q) : Q → Word → Word → Word → ℕ → Word → Prop where
+  | stop {q l o} (h : p q none = .stop) : Run p q l [] o 0 o.reverse
+  | right {q q' l r o b e k w} (h : p q (some b) = .go q' true e)
+      (tail : Run p q' (b::l) r (o ++ e.toList) k w) :
+      Run p q l (b::r) o (k+1) w
+  | left {q q' l r o b e k w} (h : p q r.head? = .go q' false e)
+      (tail : Run p q' l (b::r) (o ++ e.toList) k w) :
+      Run p q (b::l) r o (k+1) w
+
+theorem singleTape_of_run {Q : Type} [Fintype Q] (p : Program Q) (initial : Q) :
+    ∃ m : Machine, ∀ (input output : Word) (k : ℕ),
+      Run p initial [] input [] k output →
+      ∃ j ≤ (2*(input.length+k)+6)*(k+1), ∃ v,
+        m.Writes 0 (.input input) j v ∧ v.Agrees (.input output) := by
+  sorry
+
+end IsohedralPolycube.TwoWay
+
+namespace IsohedralPolycube.FieldTape
+
+open Search
+
+inductive Event where
+  | bit (value : Bool)
+  | number (digits : Word)
+  deriving DecidableEq
+
+def Event.render : Event → Word
+  | .bit b => [b]
+  | .number ds => List.replicate ds.length true ++ false :: ds
+
+def pairs (xs : Word) : Word := xs.flatMap fun b => [false,b]
+
+def Event.source : Event → Word
+  | .bit b => [false,b]
+  | .number ds => [true,false] ++ pairs ds.reverse ++ [true,true]
+
+def source (events : List Event) : Word := events.reverse.flatMap Event.source
+
+def rendered (events : List Event) : Word := events.flatMap Event.render
+
+def termEvents : Term → List Event
+  | .var i => [.bit false,.bit false,.number (bits i)]
+  | .const r => [.bit false,.bit true,.bit (decide (r.num<0)),
+      .number (bits r.num.natAbs),.number (bits r.den)]
+  | .add a b => [.bit true,.bit false] ++ termEvents a ++ termEvents b
+  | .mul a b => [.bit true,.bit true] ++ termEvents a ++ termEvents b
+
+def formulaEvents : Formula → List Event
+  | .bot => [.number (bits 0)]
+  | .eq a b => [.number (bits 1)] ++ termEvents a ++ termEvents b
+  | .le a b => [.number (bits 2)] ++ termEvents a ++ termEvents b
+  | .neg f => [.number (bits 3)] ++ formulaEvents f
+  | .conj a b => [.number (bits 4)] ++ formulaEvents a ++ formulaEvents b
+  | .disj a b => [.number (bits 5)] ++ formulaEvents a ++ formulaEvents b
+  | .ex i f => [.number (bits 6),.number (bits i)] ++ formulaEvents f
+
+def treeTape (f : Formula) : Word := source (formulaEvents f)
+
+theorem event_writer_quadratic :
+    ∃ m : Machine, ∀ es : List Event, ∃ k t, k ≤ 24*((source es).length+1)^2 ∧
+      m.Writes 0 (.input (source es)) k t ∧ t.Agrees (.input (rendered es)) := by
+  sorry
+
+theorem treeTape_length (f : Formula) : (treeTape f).length ≤ 4*(formulaCode f).length := by
+  sorry
+
+theorem formula_writer : PolynomialWriter treeTape formulaCode := by
+  sorry
+
+end IsohedralPolycube.FieldTape
+
+namespace IsohedralPolycube.VoxelTape
+
+def digits : Word → Word
+  | [] => [true]
+  | b::ds => false :: b :: digits ds
+
+def signed (z : ℤ) : Word := decide (z<0) :: digits (bits z.natAbs)
+
+def coordinates (s : List Z3) : List ℤ := s.flatMap fun z => [z 0,z 1,z 2]
+
+def records (s : List Z3) : Word :=
+  digits (bits s.length) ++ (coordinates s).flatMap signed
+
+theorem records_length (s : List Z3) : (records s).length = (voxelsCode s).length := by
+  sorry
+
+theorem records_writer_quadratic :
+    ∃ m : Machine, ∀ s : List Z3, ∃ k t, k ≤ 5*((voxelsCode s).length+1)^2 ∧
+      m.Writes 0 (.input (voxelsCode s)) k t ∧ t.Agrees (.input (records s)) := by
+  sorry
+
+theorem compilerBound_of_record_tree_writer (middle : PolynomialWriter records
+    (fun s => FieldTape.treeTape (Search.sentence s))) : CompilerBound := by
+  sorry
+
+end IsohedralPolycube.VoxelTape
+
+namespace IsohedralPolycube
+
+theorem polynomialRecognition_of_record_tree_writer_and_decision (decision : BoundedRealDecision)
+    (middle : PolynomialWriter VoxelTape.records (fun s => FieldTape.treeTape (Search.sentence s))) :
+    PolynomialIsohedralRecognition := by
+  sorry
+
+end IsohedralPolycube
+
+namespace IsohedralPolycube.Search.Projection
+
+inductive Aff where
+  | param (t : Term)
+  | coord (j : ℕ)
+  | add (a b : Aff)
+  | scale (c : Term) (a : Aff)
+
+def Aff.slope (i : ℕ) : Aff → Term
+  | .param _ => .const 0
+  | .coord j => .const (if j = i then 1 else 0)
+  | .add a b => .add (a.slope i) (b.slope i)
+  | .scale c a => .mul c (a.slope i)
+
+def Aff.drop (i : ℕ) : Aff → Aff
+  | .param t => .param t
+  | .coord j => if j = i then .param (.const 0) else .coord j
+  | .add a b => .add (a.drop i) (b.drop i)
+  | .scale c a => .scale c (a.drop i)
+
+structure Fraction where
+  num : Aff
+  den : Term
+
+def root (i : ℕ) (a : Aff) : Fraction :=
+  let c := a.slope i
+  ⟨.scale (.mul (.const (-1)) c) (a.drop i), .mul c c⟩
+
+inductive Matrix where
+  | bot
+  | le (a : Aff)
+  | neg (a : Matrix)
+  | conj (a b : Matrix)
+  | disj (a b : Matrix)
+
+def Matrix.roots (i : ℕ) : Matrix → List Fraction
+  | .bot => []
+  | .le a => [root i a]
+  | .neg a => a.roots i
+  | .conj a b | .disj a b => a.roots i ++ b.roots i
+
+def Matrix.substitute (i : ℕ) (s : Fraction) : Matrix → Matrix
+  | .bot => .bot
+  | .le a => .le (.add (.scale s.den (a.drop i)) (.scale (a.slope i) s.num))
+  | .neg a => .neg (a.substitute i s)
+  | .conj a b => .conj (a.substitute i s) (b.substitute i s)
+  | .disj a b => .disj (a.substitute i s) (b.substitute i s)
+
+def origin : Fraction := ⟨.param (.const 0), .const 1⟩
+
+def shift (a : Fraction) (k : ℚ) : Fraction :=
+  ⟨.add a.num (.param (.mul (.const k) a.den)), a.den⟩
+
+def mid (a b : Fraction) : Fraction :=
+  ⟨.add (.scale b.den a.num) (.scale a.den b.num), .mul (.const 2) (.mul a.den b.den)⟩
+
+def samples (rs : List Fraction) : List Fraction :=
+  [origin] ++ rs ++ rs.map (fun a => shift a (-1)) ++ rs.map (fun a => shift a 1) ++
+    rs.flatMap (fun a => rs.map (mid a))
+
+def Matrix.guarded (f : Matrix) (i : ℕ) (s : Fraction) : Matrix :=
+  .conj (.neg (.le (.param s.den))) (f.substitute i s)
+
+def Matrix.elim (i : ℕ) (f : Matrix) : Matrix :=
+  (samples (f.roots i)).foldr (fun s g => .disj (f.guarded i s) g) .bot
+
+def readTerm (d : ℕ) : Term → Aff
+  | .const c => .param (.const c)
+  | .var j => if j < d then .param (.var j) else .coord (j-d)
+  | .add a b => .add (readTerm d a) (readTerm d b)
+  | .mul a b => .scale a (readTerm d b)
+
+def weak (a b : Aff) : Matrix := .le (.add a (.scale (.const (-1)) b))
+
+def readFormula (d : ℕ) : Formula → Matrix
+  | .bot => .bot
+  | .le a b => weak (readTerm d a) (readTerm d b)
+  | .eq a b => .conj (weak (readTerm d a) (readTerm d b)) (weak (readTerm d b) (readTerm d a))
+  | .neg f => .neg (readFormula d f)
+  | .conj f g => .conj (readFormula d f) (readFormula d g)
+  | .disj f g => .disj (readFormula d f) (readFormula d g)
+  | .ex j f => (readFormula d f).elim (j-d)
+
+def Aff.emit : Aff → Term
+  | .param t => t
+  | .coord _ => .const 0
+  | .scale c a => .mul c a.emit
+  | .add a b => .add a.emit b.emit
+
+def Matrix.emit : Matrix → Formula
+  | .bot => .bot
+  | .le a => .le a.emit (.const 0)
+  | .neg f => .neg f.emit
+  | .conj f g => .conj f.emit g.emit
+  | .disj f g => .disj f.emit g.emit
+
+def tests (s : List Z3) (q : ℕ) : List Formula :=
+  let n := s.length
+  let sh := shifts (200000*n)
+  [eqId inverseVars basisVars, both (frobenius basisVars (1000*n)) (frobenius inverseVars 10),
+    detTest (q*n), baseTest, allF (List.range q) (rigidTest n), coverTest s q sh,
+    packTest s q sh, latticeTest q sh, actionTest s q sh]
+
+def frameMatrix (s : List Z3) (q : ℕ) : Formula :=
+  (readFormula (pointStart q) (allF (tests s q) id)).emit
+
+def frameBranch (s : List Z3) (q : ℕ) : Formula :=
+  (List.range (pointStart q)).foldr Formula.ex (frameMatrix s q)
+
+def existentialSentence (s : List Z3) := anyF (List.range 48) fun j => frameBranch s (j+1)
+
+theorem frameMatrix_quantifier_free (s : List Z3) (q : ℕ) : (frameMatrix s q).depth = 0 := by
+  sorry
+
+theorem frame_variable_bound (j : ℕ) (hj : j ∈ List.range 48) : pointStart (j+1) ≤ 594 := by
+  sorry
+
+theorem existentialSentence_iff_isohedral (P : Polycube) (s : List Z3) (hs : s.Nodup)
+    (hc : s.toFinset = P.cells) :
+    (existentialSentence s).TrueAt (fun _ => 0) ↔ HasIsohedralTiling (shape P.cells) := by
+  sorry
+
+theorem frameMatrix_atom_bound (s : List Z3) (j : ℕ) (hj : j ∈ List.range 48) :
+    (frameMatrix s (j+1)).atoms ≤ (2*(formulaCode (sentence s)).length)^512 := by
+  sorry
+
+end IsohedralPolycube.Search.Projection

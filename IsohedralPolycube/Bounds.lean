@@ -173,27 +173,33 @@ private theorem actionOK (s q sh) (hq : q≤48) : FB 3 (actionTest s q sh) := by
     · exact tileOK (lt_of_lt_of_le hk hq) hq z false
   · exact botOK 3
 
-private theorem branchOK (s q) (hq : q ≤ 48) : FB 597 (branch s q) := by
+private theorem branchSharp (s q) (hq : q ≤ 48) :
+    FB (3+(List.range (pointStart q)).length) (branch s q) := by
   unfold branch
-  apply fMono (h := 3+(List.range (pointStart q)).length)
-  · apply bindOK
-    · apply mapAllOK; intro a ha
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
-      rcases ha with h|h|h|h|h|h|h|h|h <;> subst a <;> change FB 3 _
-      · exact fMono (eqIdOK invOK basisOK) (by decide)
-      · exact fMono (andOK (frobOK basisOK _) (frobOK invOK _)) (by decide)
-      · exact fMono (detTestOK _) (by decide)
-      · exact fMono baseOK (by decide)
-      · apply fMono (h:=0) _ (by decide); apply mapAllOK; intro i hi
-        exact rigidOK (lt_of_lt_of_le (List.mem_range.mp hi) hq)
-      · exact coverOK _ _ _ hq
-      · exact packOK _ _ _ hq
-      · exact fMono (latticeOK _ _ hq) (by decide)
-      · exact actionOK _ _ _ hq
-    · intro k hk
-      have := List.mem_range.mp hk
-      unfold pointStart at *; omega
-  · simp only [List.length_range]; unfold pointStart; omega
+  apply bindOK
+  · apply mapAllOK; intro a ha
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+    rcases ha with h|h|h|h|h|h|h|h|h <;> subst a <;> change FB 3 _
+    · exact fMono (eqIdOK invOK basisOK) (by decide)
+    · exact fMono (andOK (frobOK basisOK _) (frobOK invOK _)) (by decide)
+    · exact fMono (detTestOK _) (by decide)
+    · exact fMono baseOK (by decide)
+    · apply fMono (h:=0) _ (by decide); apply mapAllOK; intro i hi
+      exact rigidOK (lt_of_lt_of_le (List.mem_range.mp hi) hq)
+    · exact coverOK _ _ _ hq
+    · exact packOK _ _ _ hq
+    · exact fMono (latticeOK _ _ hq) (by decide)
+    · exact actionOK _ _ _ hq
+  · intro k hk
+    have := List.mem_range.mp hk
+    unfold pointStart at *; omega
+
+theorem branch_depth_le (s : List Z3) (q : ℕ) (hq : q ≤ 48) :
+    (branch s q).depth ≤ 3 + pointStart q := by
+  simpa using (branchSharp s q hq).2.2
+
+private theorem branchOK (s q) (hq : q ≤ 48) : FB 597 (branch s q) :=
+  fMono (branchSharp s q hq) (by simp only [List.length_range]; unfold pointStart; omega)
 
 private theorem fold_dominates {α : Type*} (size : Formula → ℕ) (op : Formula → Formula → Formula)
     (h : ∀ f g, size (op f g) = max (size f) (size g)) (init : Formula) (p : α → Formula)
@@ -207,7 +213,7 @@ private theorem fold_dominates {α : Type*} (size : Formula → ℕ) (op : Formu
     · exact le_max_left _ _
     · exact (ih ht).trans (le_max_right _ _)
 
-private theorem bound_measures (xs : List ℕ) (f : Formula) :
+theorem bound_measures (xs : List ℕ) (f : Formula) :
     f.maxVar ≤ (xs.foldr Formula.ex f).maxVar ∧
     (xs.foldr Formula.ex f).degree = f.degree ∧
     (xs.foldr Formula.ex f).depth = xs.length + f.depth := by

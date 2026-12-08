@@ -19,7 +19,19 @@
     "IsohedralPolycube.polynomialRecognition_of_finiteHolonomy",
     "IsohedralPolycube.frameExtraction",
     "IsohedralPolycube.sentence_iff_isohedral",
-    "IsohedralPolycube.polynomialRecognition_of_writer_and_decision"
+    "IsohedralPolycube.polynomialRecognition_of_writer_and_decision",
+    "IsohedralPolycube.TwoWay.singleTape_of_run",
+    "IsohedralPolycube.FieldTape.event_writer_quadratic",
+    "IsohedralPolycube.FieldTape.treeTape_length",
+    "IsohedralPolycube.FieldTape.formula_writer",
+    "IsohedralPolycube.VoxelTape.records_length",
+    "IsohedralPolycube.VoxelTape.records_writer_quadratic",
+    "IsohedralPolycube.VoxelTape.compilerBound_of_record_tree_writer",
+    "IsohedralPolycube.polynomialRecognition_of_record_tree_writer_and_decision",
+    "IsohedralPolycube.Search.Projection.frameMatrix_quantifier_free",
+    "IsohedralPolycube.Search.Projection.frame_variable_bound",
+    "IsohedralPolycube.Search.Projection.existentialSentence_iff_isohedral",
+    "IsohedralPolycube.Search.Projection.frameMatrix_atom_bound"
   ],
   "definition_names": [],
   "permitted_axioms": [

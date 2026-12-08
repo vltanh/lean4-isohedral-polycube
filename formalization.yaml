@@ -10,7 +10,7 @@ project:
     input lists the voxels of a nonempty face-connected polycube. The formal
     Euclidean statement has no hypothesized crystallographic result. The
     polynomial-time Turing machine theorem assumes bounded real decision
-    and a polynomial-time tape writer for the explicit formula.
+    and construction of formula events from parsed voxel records.
   authors: ["The-Anh Vu-Le"]
   license: "Apache-2.0"
   responsible_maintainers: ["The-Anh Vu-Le"]
@@ -58,7 +58,7 @@ status:
     action from arbitrary tilings, a construction of the representative action,
     covolume from periodic coverage and packing, lattice basis reduction, and
     the exact word compiler with a polynomial output bound and a linear transition
-    bound on serializing the stored syntax tree. Unrestricted
+    bound on serializing the stored syntax tree. Quadratic native tape machines parse the input and serialize formula events. Three affine projections yield a quantifier-free matrix for each existential frame branch. Unrestricted
     geometric recognition derives qualitative finiteness of the point group. Its
     polynomial-time bound is conditional on the time-bounded tape writer and bounded real decision. Mechanical checks
     of the Lean terms are pending.
@@ -85,6 +85,8 @@ review:
 alignment:
   namespace: "IsohedralPolycube"
   statements:
+    - {source: "Existential frame recognition after eliminating local spatial points", lean: "IsohedralPolycube.Search.Projection.existentialSentence_iff_isohedral", module: "Solution", status: "uncompiled draft"}
+    - {source: "Polynomial bound on comparisons in the projected matrix", lean: "IsohedralPolycube.Search.Projection.frameMatrix_atom_bound", module: "Solution", status: "uncompiled draft"}
     - {source: "Extraction of a bounded crystal from an arbitrary tiling", lean: "IsohedralPolycube.frameExtraction", module: "Solution", status: "uncompiled draft"}
     - {source: "Exact recognition of arbitrary Euclidean isohedral tilings", lean: "IsohedralPolycube.sentence_iff_isohedral", module: "Solution", status: "uncompiled draft"}
     - {source: "Polynomial-time recognition from two tape computations", lean: "IsohedralPolycube.polynomialRecognition_of_writer_and_decision", module: "Solution", status: "conditional draft"}
