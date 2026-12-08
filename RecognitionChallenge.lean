@@ -16,7 +16,6 @@ assumes real decision and compilation bounds for an explicit binary Turing machi
 noncomputable section
 
 namespace IsohedralPolycube
-
 /-- The three Cartesian coordinate indices. -/
 abbrev Axis := Fin 3
 /-- Euclidean three-space with its usual distance. -/
@@ -25,18 +24,14 @@ abbrev V := EuclideanSpace ℝ Axis
 abbrev Z3 := Axis → ℤ
 /-- All bijective Euclidean isometries of three-space, including reflections. -/
 abbrev Rigid := V ≃ᵢ V
-
 /-- The closed axis-parallel unit cube centred at the integer point c. -/
 def cube (c : Z3) : Set V := {x | ∀ k, |x k - (c k : ℝ)| ≤ 1/2}
-
 /-- The arithmetic mean of the voxel centres. The empty set has mean zero by the field convention for
 division by zero. -/
 def centre (s : Finset Z3) : V := WithLp.toLp 2
   (fun k => (∑ c ∈ s, (c k : ℝ)) / (s.card : ℝ))
-
 /-- The union of the closed unit voxels translated by the negative of their common centroid. -/
 def shape (s : Finset Z3) : Set V := {x | ∃ c ∈ s, x + centre s ∈ cube c}
-
 /-- Two lattice cells share a whole square face if their centres differ by one along exactly one
 coordinate. -/
 def adjacent (a b : Z3) : Prop := ∃ k : Axis,
@@ -995,3 +990,10 @@ theorem recognition_of_bounded_real_decision (decision : BoundedRealDecision) :
     PolynomialIsohedralRecognition := by
   sorry
 end IsohedralPolycube.PhysicalCorrectness
+
+namespace IsohedralPolycube
+theorem bounded_real_decision : BoundedRealDecision := by
+  sorry
+theorem polynomial_isohedral_recognition : PolynomialIsohedralRecognition := by
+  sorry
+end IsohedralPolycube

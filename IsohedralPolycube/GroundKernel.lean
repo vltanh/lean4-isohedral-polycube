@@ -8,7 +8,7 @@ inductive Arithmetic where | add | mul | compare (eq : Bool)
   deriving Fintype
 def arithmetic : Arithmetic → Word → Word → Word
   | .add => GroundWords.add | .mul => GroundWords.mul
-  | .compare e => fun x y => [WordColumns.orderBit e (GroundWords.compare x y)]
+  | .compare e => fun x y => [WordMachine.orderBit e (GroundWords.compare x y)]
 
 def primitive : Arithmetic → Cmd WordMachine.Reg Bool
   | .add => WordMachine.binary false false | .mul => WordMachine.product | .compare e => WordMachine.binary true e

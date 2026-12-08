@@ -15,6 +15,8 @@ theorem cols_align (x y : Word) : cols x y=align x y := by
     induction s with
     | nil => rfl
     | cons a s ih => simp [List.replicate_succ,ih]
+  have pad_cons (n : ℕ) (a : Bool) (w : Word) : pad (n+1) (a::w)=a::pad n w := by
+    simp [pad,Nat.succ_sub_succ]
   induction x generalizing y with
   | nil => simpa [cols,align,pad,zero] using left y
   | cons a x ih =>
@@ -23,8 +25,7 @@ theorem cols_align (x y : Word) : cols x y=align x y := by
     | cons b y =>
       change (pad (max (x.length+1) (y.length+1)) (a::x)).zip
         (pad (max (x.length+1) (y.length+1)) (b::y))=(a,b)::align x y
-      rw [Nat.succ_max_succ]
-      change (a,b)::(pad (max x.length y.length) x).zip (pad (max x.length y.length) y)=_
+      simp only [Nat.succ_max_succ,pad_cons,List.zip_cons_cons]
       exact congrArg ((a,b)::·) (ih y)
 
 def lastCarry (c : Bool) (cs : List Column) := cs.foldl (fun z v => carry v.1 v.2 z) c

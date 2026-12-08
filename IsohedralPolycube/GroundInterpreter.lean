@@ -27,7 +27,8 @@ def readRat : Word → Fraction
   | b::r => let (mag,rest) := field 0 r; literal b mag (field 0 rest).1
 
 theorem read_literal (q : ℚ) : readRat (intCode q.num++natCode q.den)=atom q := by
-  simp [intCode,readRat,field_literal,atom,← show natCode q.den++[]=natCode q.den by simp]
+  have last : field 0 (natCode q.den)=(bits q.den,[]) := by simpa using field_literal q.den []
+  simp [intCode,readRat,field_literal,atom,last]
 
 def evalTerm : Term → Fraction
   | .var _ => atom 0 | .const q => atom q

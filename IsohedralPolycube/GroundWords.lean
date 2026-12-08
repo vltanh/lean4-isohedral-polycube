@@ -91,7 +91,9 @@ theorem mul_value (x y : Word) : value (mul x y)=value x*value y := by
       exact Nat.mul_lt_mul_of_lt_of_le (value_bound (b::x)) (Nat.le_of_lt (value_bound y)) (by positivity)
     have sum : value (add (if b then y else zero y.length) (false::mul x y))=value (b::x)*value y := by
       cases b <;> simp [add_value,zero_value,value,digit,ih] <;> ring
-    exact (take_exact (sum ▸ size)).trans sum
+    have cap : value (add (if b then y else zero y.length) (false::mul x y))<2^(x.length+1+y.length) := by
+      rw [sum]; exact size
+    exact (take_exact cap).trans sum
 
 /-- Non-normalized nonnegative fields encode (positive-negative)/denominator.
 The formulas for addition, multiplication and comparison require only
@@ -103,7 +105,7 @@ structure Fraction where
 
 def Fraction.width (q : Fraction) := max q.pos.length (max q.neg.length q.den.length)
 def Fraction.num (q : Fraction) : ℤ := (value q.pos : ℤ)-value q.neg
-def Fraction.val (q : Fraction) : ℝ := (q.num : ℝ)/(value q.den : ℝ)
+noncomputable def Fraction.val (q : Fraction) : ℝ := (q.num : ℝ)/(value q.den : ℝ)
 def Fraction.valid (q : Fraction) := 0<value q.den
 
 def literal (negative : Bool) (mag den : Word) : Fraction :=
@@ -187,16 +189,30 @@ theorem test_spec (eq : Bool) {a b : Fraction} (ha : a.valid) (hb : b.valid) :
   let r := add (mul b.pos a.den) (mul a.neg b.den)
   have da : (0:ℝ)<value a.den := by exact_mod_cast ha
   have db : (0:ℝ)<value b.den := by exact_mod_cast hb
+  have delta : (value l : ℝ)-value r =
+      (a.num : ℝ)*value b.den - (b.num : ℝ)*value a.den := by
+    simp [l,r,Fraction.num,add_value,mul_value]; ring
   have crossEq : a.val=b.val ↔ value l=value r := by
     rw [Fraction.val,Fraction.val,div_eq_div_iff (ne_of_gt da) (ne_of_gt db)]
-    simp [Fraction.num,l,r,add_value,mul_value]
-    constructor <;> intro h <;> (first | exact_mod_cast (by linarith : _=_) | push_cast at *; linarith)
+    constructor
+    · intro h
+      have e : (value l : ℝ)=value r := by linarith
+      exact_mod_cast e
+    · intro h
+      have e : (value l : ℝ)=value r := by exact_mod_cast h
+      linarith
   have crossLe : a.val≤b.val ↔ value l≤value r := by
     rw [Fraction.val,Fraction.val,div_le_div_iff₀ da db]
-    simp [Fraction.num,l,r,add_value,mul_value]
-    constructor <;> intro h <;> (first | exact_mod_cast (by linarith : _≤_) | push_cast at *; linarith)
+    constructor
+    · intro h
+      have e : (value l : ℝ)≤value r := by linarith
+      exact_mod_cast e
+    · intro h
+      have e : (value l : ℝ)≤value r := by exact_mod_cast h
+      linarith
+  change (if eq then compare l r == .eq else compare l r != .gt)=true ↔ _
   have h := compare_rel l r
-  cases eq <;> cases o : compare l r <;>
-    simp_all [test,l,r,rel] <;> omega
+  cases eq <;> cases o : compare l r <;> rw [o] at h <;>
+    simp_all [rel,crossLe,crossEq] <;> omega
 
 end IsohedralPolycube.GroundWords

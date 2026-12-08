@@ -1,6 +1,6 @@
 version: "v0.4"
 project:
-  name: "Geometric characterization and a polynomial-size search for isohedral polycube tilings"
+  name: "Polynomial-time recognition of isohedral tilings by explicit polycubes"
   description: >-
     An explicit real first-order sentence is equivalent to the existence of a bounded
     crystallographic presentation of an isohedral polycube tiling. Its truth implies a
@@ -10,7 +10,8 @@ project:
     input lists the voxels of a nonempty face-connected polycube. The formal
     Euclidean statement has no hypothesized crystallographic result. The
     native compiler constructs a bounded real formula from the voxel list. Fixed
-    Sturm templates and finite tape programs reduce real decision to ground arithmetic.
+    Sturm templates, finite tape programs and a clocked exact arithmetic evaluator
+    yield a single-tape polynomial-time recognition theorem with no research hypotheses.
   authors: ["The-Anh Vu-Le"]
   license: "Apache-2.0"
   responsible_maintainers: ["The-Anh Vu-Le"]
@@ -63,7 +64,9 @@ status:
     the physical voxel compiler with formula agreement and a polynomial clock.
     Parametric Sturm queries give real quantifier elimination. Bounded-degree
     root sampling gives polynomial full-word size at fixed depth. Guarded
-    binary tape programs implement all elimination rounds. Kernel checking is pending.
+    binary tape programs implement all elimination rounds. A ground evaluator with
+    a polynomial clock supplies the final decision bit on the native machine.
+    Kernel checking is pending.
   sorry_count: 0
   sorry_in_definitions: 0
   axioms: []
@@ -86,6 +89,8 @@ review:
 alignment:
   namespace: "IsohedralPolycube"
   statements:
+    - {source: "Polynomial-time recognition of unrestricted isohedral tilings for explicit voxel inputs", lean: "IsohedralPolycube.polynomial_isohedral_recognition", module: "Solution", status: "uncompiled draft"}
+    - {source: "Polynomial-time decision for the bounded real language", lean: "IsohedralPolycube.bounded_real_decision", module: "Solution", status: "uncompiled draft"}
     - {source: "Polynomial full-word length after fixed-depth quantifier elimination", lean: "IsohedralPolycube.Search.Projection.RootTemplates.fixed_depth_polynomial_elimination", module: "Solution", status: "uncompiled draft"}
     - {source: "Physical voxel-to-formula reduction", lean: "IsohedralPolycube.PhysicalCorrectness.recognition_of_bounded_real_decision", module: "Solution", status: "uncompiled draft"}
     - {source: "One integer-polynomial matrix in 594 frame coordinates", lean: "IsohedralPolycube.Search.Projection.integer_feasibility_iff_isohedral", module: "Solution", status: "uncompiled draft"}

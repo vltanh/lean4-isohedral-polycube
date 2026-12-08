@@ -27,17 +27,6 @@ def picked {A} (f : A → Bool) : Observe (A×Bool) Bool := any (fun p => p.2 &&
 def precedes {A} (first last : A → Bool) : Observe A Bool :=
   ⟨Bool×Bool,inferInstance,(false,false),fun a s => (last a||s.1,s.2||(first a&&s.1)),Prod.snd⟩
 
-/-- The right-to-left scan clears its pending flag at every row token. -/
-def withinRow {A} (read : A → Cell) (which qual : A → Bool) : Observe A Bool :=
-  ⟨Bool×Bool,inferInstance,(false,false),fun a s =>
-    if row (read a) then (false,s.2 || (which a && s.1)) else (qual a||s.1,s.2),Prod.snd⟩
-def axisBit (j : Axis) (b : Bool) : Cell → Bool
-  | .data (.digit k v) => k==j && v==b
-  | _ => false
-def negativeSign (j : Axis) : Cell → Bool
-  | .data (.sign k v) => k==j && v
-  | _ => false
-
 def horner : Word → Term
   | [] => .const 0
   | b::bs => .add (.const (if b then 1 else 0)) (.mul (.const 2) (horner bs))

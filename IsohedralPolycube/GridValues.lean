@@ -74,7 +74,7 @@ theorem strip_labels (m : ℕ) :
   apply List.ext_getElem
   · simp [strip,boundedIntegers]; omega
   · intro i hi hj
-    rw [indexed_get]
+    rw [indexed_get _ _ _ _ (by simpa only [indexed_length] using hi)]
     simp only [List.getElem_map,List.getElem_range,Nat.zero_add,labelOf,boundedIntegers]
     congr 1
     rcases lt_trichotomy i m with h|rfl|h
@@ -140,14 +140,18 @@ theorem grid_labels {A} (r : A → Cell) {w : List A} {s : List Z3} (good : w.ma
       (items r2 v).map (tripleLabel r)=vals.map fun c => ![axisLabel r u,axisLabel r1 v,c] := by
     rw [show vals=(items r2 v).map (axisLabel r2) from (item_values r2 (cx hu hv)).symm,List.map_map]
     exact List.map_congr_left (fun t ht => tuple hv ht)
+  have flat_image {X Y Z : Type} (xs : List X) (f : X→Y) (ys : List Y)
+      (eq : xs.map f=ys) (g : Y→List Z) :
+      xs.flatMap (fun x => g (f x))=ys.flatMap g := by
+    subst ys; simp [List.flatMap_map,Function.comp_def]
   have second {u} (hu : u∈items r w) :
       ((items r1 u).flatMap (items r2)).map (tripleLabel r)=
       vals.flatMap fun b => vals.map fun c => ![axisLabel r u,b,c] := by
-    rw [List.map_flatMap,show vals=(items r1 u).map (axisLabel r1) from (item_values r1 (bx hu)).symm]
-    rw [List.flatMap_map]
-    apply List.flatMap_congr
-    intro v hv
-    simpa only [← item_values r1 (bx hu)] using third hu hv
+    rw [List.map_flatMap]
+    calc
+      _ = (items r1 u).flatMap (fun v => vals.map fun c => ![axisLabel r u,axisLabel r1 v,c]) :=
+        List.flatMap_congr fun v hv => third hu hv
+      _ = _ := flat_image (items r1 u) (axisLabel r1) vals (item_values r1 (bx hu)) _
   have tup (a b c : ℤ) : canon (![a,b,c] : Z3) = ![labelOf a,labelOf b,labelOf c] := by
     funext j; fin_cases j <;> rfl
   change ((items r w).flatMap (fun u => (items r1 u).flatMap (items r2))).map (tripleLabel r)=_
@@ -155,9 +159,8 @@ theorem grid_labels {A} (r : A → Cell) {w : List A} {s : List Z3} (good : w.ma
   calc
     _ = (items r w).flatMap (fun u => vals.flatMap fun b => vals.map fun c => ![axisLabel r u,b,c]) :=
       List.flatMap_congr fun u hu => second hu
-    _ = vals.flatMap (fun a => vals.flatMap fun b => vals.map fun c => ![a,b,c]) := by
-      nth_rw 3 [← show (items r w).map (axisLabel r)=vals from a]
-      simp [List.flatMap_map,Function.comp_def]
+    _ = vals.flatMap (fun a => vals.flatMap fun b => vals.map fun c => ![a,b,c]) :=
+      flat_image (items r w) (axisLabel r) vals a _
     _ = _ := by simp [vals,shifts,List.map_flatMap,List.flatMap_map,List.map_map,Function.comp_def,tup]
 
 theorem grid_values {A} (r : A → Cell) {w : List A} {s : List Z3} (good : w.map r=cells s) :

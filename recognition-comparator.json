@@ -36,7 +36,9 @@
     "IsohedralPolycube.Search.Projection.pooledMatrix_iff_isohedral",
     "IsohedralPolycube.Search.Projection.pooledMatrix_encoding_polynomial",
     "IsohedralPolycube.Search.Projection.recognition_of_frame_feasibility",
-    "IsohedralPolycube.PhysicalCorrectness.recognition_of_bounded_real_decision"
+    "IsohedralPolycube.PhysicalCorrectness.recognition_of_bounded_real_decision",
+    "IsohedralPolycube.bounded_real_decision",
+    "IsohedralPolycube.polynomial_isohedral_recognition"
   ],
   "definition_names": [],
   "permitted_axioms": [

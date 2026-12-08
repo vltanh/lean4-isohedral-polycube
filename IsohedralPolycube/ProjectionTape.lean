@@ -122,7 +122,7 @@ private def readAt (t : Token) (r : List Token) : Option Item :=
 
 private theorem item_mark (l : List Token) (t : Token) (r : List Token) :
     item (marked l t r)=readAt t r := by
-  simp only [item,selected,readAt,value,marked]
+  simp only [item,MarkedPrint.selected,readAt,value,marked]
   rw [show l.map (fun a => (a,false))=strip l from rfl,inactive_pre]
   rfl
 
