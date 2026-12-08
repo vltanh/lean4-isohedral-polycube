@@ -36,6 +36,10 @@ def Formula.TrueAt (v : ℕ → ℝ) : Formula → Prop
 def Term.degree : Term → ℕ
   | .var _ => 1 | .const _ => 0 | .add a b => max a.degree b.degree | .mul a b => a.degree+b.degree
 
+def Formula.degree : Formula → ℕ
+  | .bot => 0 | .eq a b | .le a b => max a.degree b.degree
+  | .neg a | .ex _ a => a.degree | .conj a b | .disj a b => max a.degree b.degree
+
 def Formula.depth : Formula → ℕ
   | .bot | .eq _ _ | .le _ _ => 0 | .neg a => a.depth
   | .conj a b | .disj a b => max a.depth b.depth | .ex _ a => a.depth+1
@@ -59,6 +63,15 @@ def termCode : Term → Word
   | .const r => [false,true] ++ intCode r.num ++ natCode r.den
   | .add a b => [true,false] ++ termCode a ++ termCode b
   | .mul a b => [true,true] ++ termCode a ++ termCode b
+
+def formulaCode : Formula → Word
+  | .bot => natCode 0
+  | .eq a b => natCode 1 ++ termCode a ++ termCode b
+  | .le a b => natCode 2 ++ termCode a ++ termCode b
+  | .neg a => natCode 3 ++ formulaCode a
+  | .conj a b => natCode 4 ++ formulaCode a ++ formulaCode b
+  | .disj a b => natCode 5 ++ formulaCode a ++ formulaCode b
+  | .ex i a => natCode 6 ++ natCode i ++ formulaCode a
 
 end IsohedralPolycube
 
@@ -238,3 +251,13 @@ theorem rationalTest_correct (g : Formula) (h : g.depth=0) :
 
 end Parametric
 end IsohedralPolycube.Search.Projection
+
+namespace IsohedralPolycube.Search.Projection.RootTemplates
+
+theorem fixed_depth_polynomial_elimination (h d : ℕ) :
+    ∃ (G : Formula → Formula) (C : ℕ), ∀ f : Formula, f.degree≤d → f.depth≤h →
+      (G f).depth=0 ∧ (formulaCode (G f)).length≤C*((formulaCode f).length+1)^(5^h) ∧
+      ∀ v : ℕ → ℝ, (G f).TrueAt v ↔ f.TrueAt v := by
+  sorry
+
+end IsohedralPolycube.Search.Projection.RootTemplates

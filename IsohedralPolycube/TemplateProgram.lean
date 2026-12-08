@@ -141,6 +141,29 @@ private theorem expand_writer {A : Type} [Fintype A] (n : ℕ) :
   | succ n ih =>
     exact (nested_writer (A := A)).comp ((ih (A := A×Bool)).pull fun xs => xs.flatMap rows)
 
+/-- Run the same finite-depth guarded program independently on a stream of
+variable-size blocks. The nested sweeps reset at every frame delimiter. -/
+theorem program_blocks_writer {A : Type} [Fintype A] {n} (prog : Program A n) :
+    PolynomialWriter (fun xs : List (List A) => encode (frames xs))
+      (fun xs => xs.flatMap prog.run) := by
+  let leaf := compile prog
+  let skip : SymbolSweep.Program Unit (Letters A n × leaf.State) := fun _ _ => ((),[])
+  have empty (xs : List (Letters A n × leaf.State)) : eval skip () xs = [] := by
+    induction xs with
+    | nil => rfl
+    | cons x xs ih => simp [eval,skip,ih]
+  have h := (expand_writer (A := A) n).comp
+    ((render_writer leaf.move leaf.init leaf.read skip ()).pull (expand n))
+  obtain ⟨m,C,e,run⟩ := h
+  refine ⟨m,C,e,fun xs => ?_⟩
+  have out : (expand n xs).flatMap (render leaf.move leaf.init leaf.read skip ()) =
+      xs.flatMap prog.run := by
+    rw [expand_families,List.flatMap_assoc]
+    apply List.flatMap_congr
+    intro x _
+    simpa [render,empty,Observe.apply,leaf] using compiled prog x
+  simpa only [out] using run xs
+
 /-- Compile an entire guarded loop program to one polynomial binary tape
 machine. Its number of nested loops and all finite controls are uniform
 over inputs. Empty inputs and empty emissions are included. -/

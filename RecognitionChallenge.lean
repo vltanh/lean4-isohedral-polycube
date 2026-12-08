@@ -989,3 +989,9 @@ theorem recognition_of_frame_feasibility (decision : FrameFeasibilityDecision)
   sorry
 
 end IsohedralPolycube.Search.Projection
+
+namespace IsohedralPolycube.PhysicalCorrectness
+theorem recognition_of_bounded_real_decision (decision : BoundedRealDecision) :
+    PolynomialIsohedralRecognition := by
+  sorry
+end IsohedralPolycube.PhysicalCorrectness

@@ -15,10 +15,14 @@ def ranked (p : ℝ[X]) (k : ℕ) (x : ℝ) := x∈rootsOf p ∧ below p x=k
 theorem rank_unique {p : ℝ[X]} {k : ℕ} {x y : ℝ} (hx : ranked p k x) (hy : ranked p k y) : x=y := by
   have grow (a b : ℝ) (ab : a<b) (hit : a∈rootsOf p) : below p a<below p b := by
     apply Finset.card_lt_card
-    refine Finset.ssubset_iff_subset_ne.mpr ⟨Finset.filter_subset_filter _ (fun i hi => hi.trans ab),?_⟩
+    apply lt_of_le_of_ne
+    · intro i hi
+      obtain ⟨mem,less⟩ := Finset.mem_filter.mp hi
+      exact Finset.mem_filter.mpr ⟨mem,less.trans ab⟩
     intro eq
     have mem : a∈(rootsOf p).filter (·<b) := Finset.mem_filter.mpr ⟨hit,ab⟩
-    rwa [← eq,Finset.mem_filter] at mem <;> exact (lt_irrefl a mem.2).elim
+    rw [← eq,Finset.mem_filter] at mem
+    exact (lt_irrefl a) mem.2
   rcases lt_trichotomy x y with lt|eq|gt
   · exact ((grow _ _ lt hx.1).ne (hx.2.trans hy.2.symm)).elim
   · exact eq
@@ -35,10 +39,10 @@ theorem select_rank {p : ℝ[X]} {x : ℝ} (hx : x∈rootsOf p) : selected p (be
 theorem rank_bound {p : ℝ[X]} {x : ℝ} (hx : x∈rootsOf p) : below p x<p.natDegree := by
   have lt : below p x<(rootsOf p).card := by
     apply Finset.card_lt_card
-    apply Finset.ssubset_iff_subset_ne.mpr
-    refine ⟨Finset.filter_subset _ _,?_⟩
+    apply lt_of_le_of_ne
+    · exact Finset.filter_subset _ _
     intro eq
-    have seen := eq.symm ▸ hx
+    have seen : x∈(rootsOf p).filter (·<x) := eq.symm ▸ hx
     exact (lt_irrefl x) (Finset.mem_filter.mp seen).2
   exact lt.trans_le ((Multiset.toFinset_card_le _).trans p.card_roots')
 

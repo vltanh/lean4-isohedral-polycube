@@ -177,6 +177,38 @@ theorem Printable.guard {A} (test : Observe A Bool) {f : List A → Word} (h : P
   obtain ⟨n,p,h⟩ := h
   exact ⟨n,guarded test p,fun xs hx => by rw [guarded_run,h xs hx]⟩
 
+/-- A fixed finite lookup may select a different guarded program per frame. -/
+theorem Printable.chooseFinite {A K : Type} [Fintype K] (key : Observe A K)
+    (f : K → List A → Word) (hf : ∀ k, Printable (f k)) :
+    Printable (fun xs => f (key.apply xs) xs) := by
+  classical
+  let one (k : K) := fun xs => if key.apply xs=k then f k xs else []
+  have single (k : K) : Printable (one k) := by
+    simpa [one] using (hf k).guard (key.map (fun x => decide (x=k)))
+  have many (ks : List K) : Printable (fun xs => ks.flatMap (fun k => one k xs)) := by
+    induction ks with
+    | nil => exact Printable.constant []
+    | cons k ks ih => exact (single k).append ih
+  have filtered (ks : List K) (xs : List A) :
+      ks.flatMap (fun k => one k xs) = (ks.filter (fun k => decide (key.apply xs=k))).flatMap
+        (fun k => f k xs) := by
+    induction ks with
+    | nil => rfl
+    | cons k ks ih => by_cases e : key.apply xs=k <;> simp [one,e,ih]
+  have singleton (ks : List K) (nodup : ks.Nodup) (k : K) :
+      ks.filter (fun j => decide (k=j)) = if k∈ks then [k] else [] := by
+    induction ks with
+    | nil => simp
+    | cons x xs ih =>
+      have nd := List.nodup_cons.mp nodup
+      by_cases e : k=x
+      · subst x; simp [nd.1,ih nd.2]
+      · simp [e,ih nd.2]
+  have result (xs : List A) : Finset.univ.toList.flatMap (fun k => one k xs) = f (key.apply xs) xs := by
+    rw [filtered,singleton _ Finset.univ.nodup_toList]
+    simp
+  simpa only [result] using many Finset.univ.toList
+
 /-- Use a regular frame encoder and one fixed template to obtain a single
 native writer on the original input. -/
 theorem Printable.writer {I A : Type} [Fintype A] {f : List A → Word} (h : Printable f)

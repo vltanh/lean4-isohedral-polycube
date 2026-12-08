@@ -11,7 +11,8 @@
     "IsohedralPolycube.Search.Projection.integerMatrix_correct",
     "IsohedralPolycube.Search.Projection.Parametric.eliminate_coordinate",
     "IsohedralPolycube.Search.Projection.Parametric.quantifier_elimination",
-    "IsohedralPolycube.Search.Projection.Parametric.rationalTest_correct"
+    "IsohedralPolycube.Search.Projection.Parametric.rationalTest_correct",
+    "IsohedralPolycube.Search.Projection.RootTemplates.fixed_depth_polynomial_elimination"
   ],
   "definition_names": [],
   "permitted_axioms": [

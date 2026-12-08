@@ -22,7 +22,7 @@ private theorem readWidth_prefix (n : ℕ) (rest : Word) :
   | succ n ih =>
     simp [List.replicate_succ, readWidth, ih]
 
-private def magnitude : Word → ℕ
+def magnitude : Word → ℕ
   | [] => 0
   | b :: tail => (if b then 1 else 0) + 2*magnitude tail
 
@@ -40,7 +40,7 @@ private theorem readMagnitude_prefix (digits rest : Word) :
   | nil => rfl
   | cons a digits ih => simp [readMagnitude,magnitude,ih]
 
-private theorem magnitude_bits (n : ℕ) : magnitude (bits n) = n := by
+theorem magnitude_bits (n : ℕ) : magnitude (bits n) = n := by
   induction n using Nat.strong_induction_on with
   | ind n ih =>
     by_cases hz : n = 0

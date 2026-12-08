@@ -166,7 +166,7 @@ private theorem step_writer {A : Type} [Fintype A] :
   obtain ⟨m,C,d,h⟩ := bidirectional_writer (has (A := A)) false machine none
   exact ⟨m,C,d,fun x => by simpa only [instruction] using h (tape x ++ tape x)⟩
 
-private theorem glyph_budget {A : Type} [Fintype A] (xs : List A) :
+theorem glyph_budget {A : Type} [Fintype A] (xs : List A) :
     xs.length ≤ (encode xs).length ∧ (encode xs).length ≤ Fintype.card A*xs.length := by
   induction xs with
   | nil => simp [encode]

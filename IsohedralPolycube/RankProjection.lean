@@ -163,14 +163,14 @@ theorem sites_length (d : ℕ) (f : Formula) :
 private theorem tag_mem {d : ℕ} {f : Formula} {t : Term} (a : Fin (d+1)) :
     (t,a)∈tags d f ↔ t=.const 0 ∨ t∈terms f := by simp [tags]
 
-private theorem site_mem {d : ℕ} (f : Formula) (s : Site d) :
+theorem site_mem {d : ℕ} (f : Formula) (s : Site d) :
     s∈sites d f ↔ (s.p=.const 0 ∨ s.p∈terms f) ∧ (s.q=.const 0 ∨ s.q∈terms f) := by
   cases s with
   | mk m p q a b =>
     have hm : m∈modes := by cases m <;> simp [modes]
     simp [sites,List.mem_flatMap,tag_mem,hm,Prod.exists]
 
-private theorem degree_mem {t : Term} (f : Formula) (h : t∈terms f) : t.degree≤f.degree := by
+theorem degree_mem {t : Term} (f : Formula) (h : t∈terms f) : t.degree≤f.degree := by
   induction f with
   | bot => simp [terms] at h
   | eq a b | le a b => simp [terms] at h; subst t; simp [sub,Term.degree,Formula.degree]

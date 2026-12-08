@@ -15,6 +15,8 @@ public import IsohedralPolycube.IntegerFeasibility
 public import IsohedralPolycube.SymbolicCompiler
 public import IsohedralPolycube.TemplateSyntax
 public import IsohedralPolycube.PhysicalSentence
+public import IsohedralPolycube.PhysicalCorrectness
 
 public import IsohedralPolycube.QuantifierElimination
-public import IsohedralPolycube.RankProjection
+public import IsohedralPolycube.BoundedElimination
+public import IsohedralPolycube.NativePass

@@ -21,7 +21,9 @@ theorem poly_C {a : Env → ℝ} (h : Scalar a) : Poly (fun v => C (a v)) := by
 
 theorem poly_X : Poly (fun _ => (X : ℝ[X])) := by
   refine ⟨⟨1,fun _ => by simp⟩,fun j => ?_⟩
-  by_cases z : j=1 <;> simp [coeff_X,z,eq_comm] <;> first | exact_mod_cast scalar_rat 1 | exact_mod_cast scalar_rat 0
+  by_cases z : j=1
+  · subst j; simpa using scalar_rat 1
+  · simpa [coeff_X,z,Ne.symm z] using scalar_rat 0
 
 theorem poly_add {p q : Env → ℝ[X]} (hp : Poly p) (hq : Poly q) : Poly (fun v => p v+q v) := by
   obtain ⟨A,ha⟩ := hp.bounded
