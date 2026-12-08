@@ -226,5 +226,67 @@ theorem syntax_bounds (s : List Z3) : (sentence s).maxVar ≤ 596 ∧
 theorem shifts_length (m : ℕ) : (shifts m).length = (2*m+1)^3 := by
   sorry
 
+/-- Number of atomic equalities and inequalities in the expanded formula tree.
+Repeated occurrences are counted separately and Boolean constants contribute zero. -/
+def Formula.atoms : Formula → ℕ
+  | .bot => 0
+  | .eq _ _ | .le _ _ => 1
+  | .neg f | .ex _ f => f.atoms
+  | .conj f g | .disj f g => f.atoms + g.atoms
+
+/-- Uniform upper bound on the number of atomic constraints in each branch.
+The parameters count input voxels, shifts, and orbit representatives. -/
+def atomBudget (n shifts q : ℕ) : ℕ :=
+  31 + 10*q + q*(shifts*(n*6)) + q*(q*(shifts*(12*n))) +
+    q*(3*(shifts*3)) + q*(q.factorial*(q*(shifts*(24*n))))
+
+/-- The actual disjunction has quartic growth in the voxel count. Its one-
+representative cover test gives the lower bound. All at most 48 branches,
+including their permutation and whole-tile tests, contribute to the upper bound. -/
+theorem sentence_atom_bounds (s : List Z3) :
+    6*s.length*(400000*s.length+1)^3 ≤ (sentence s).atoms ∧
+    (sentence s).atoms ≤ 48*atomBudget s.length ((400000*s.length+1)^3) 48 := by
+  sorry
+
 end Search
+
+/-- A finite binary string, used for the inputs of the machine model. -/
+abbrev Word := List Bool
+
+/-- The binary digits of a natural number in least-significant-first order, with the empty word
+encoding zero. -/
+def bits (n : ℕ) : Word := if h : n=0 then [] else decide (n%2=1)::bits (n/2)
+termination_by n
+decreasing_by exact Nat.div_lt_self (Nat.pos_of_ne_zero h) (by decide)
+
+/-- A prefix encoding of a natural number. Its bit length in unary is followed by a zero delimiter and
+the low-order-first binary digits. -/
+def natCode (n : ℕ) : Word := let b := bits n; List.replicate b.length true ++ [false] ++ b
+
+/-- A sign bit followed by the prefix encoding of the absolute value of an integer. -/
+def intCode (z : ℤ) : Word := [decide (z<0)] ++ natCode z.natAbs
+
+/-- The encoded list length followed by the three signed coordinate encodings of each voxel centre in
+order. -/
+def voxelsCode (s : List Z3) : Word := natCode s.length ++ s.flatMap fun z =>
+  intCode (z 0) ++ intCode (z 1) ++ intCode (z 2)
+
+/-- The total number of magnitude digits across all three signed voxel coordinates. -/
+def coordinateDigits (s : List Z3) : ℕ :=
+  (s.map fun z => (bits (z 0).natAbs).length + (bits (z 1).natAbs).length +
+    (bits (z 2).natAbs).length).sum
+
+/-- Exact length of the self-delimiting input code: two bits per coordinate
+before its doubled magnitude length, plus the code for the number of cells. -/
+theorem voxelsCode_length (s : List Z3) : (voxelsCode s).length =
+    1 + 2*(bits s.length).length + 6*s.length + 2*coordinateDigits s := by
+  sorry
+
+/-- The number of atomic constraints in the real formula is bounded by an
+explicit polynomial of degree four in the actual binary input length. -/
+theorem sentence_atoms_le_input_bits (s : List Z3) :
+    (Search.sentence s).atoms ≤ 48*Search.atomBudget (voxelsCode s).length
+      ((400000*(voxelsCode s).length+1)^3) 48 := by
+  sorry
+
 end IsohedralPolycube

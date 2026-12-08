@@ -3,7 +3,10 @@
   "solution_module": "Solution",
   "theorem_names": [
     "IsohedralPolycube.Search.syntax_bounds",
-    "IsohedralPolycube.Search.shifts_length"
+    "IsohedralPolycube.Search.shifts_length",
+    "IsohedralPolycube.Search.sentence_atom_bounds",
+    "IsohedralPolycube.voxelsCode_length",
+    "IsohedralPolycube.sentence_atoms_le_input_bits"
   ],
   "definition_names": [],
   "permitted_axioms": [

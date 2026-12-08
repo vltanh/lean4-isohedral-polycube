@@ -41,10 +41,10 @@ sources:
 related_formalizations: []
 status:
   scope: >-
-    Six geometry results, two syntax and offset results, and nine semantic and
+    Six geometry results, five syntax and size results, and nine semantic and
     recognition results have draft proofs. The two directions between bounded
     crystals and formula truth are implemented. Unrestricted recognition still
-    requires three named propositions. All 17 intentional statement placeholders
+    requires three named propositions. All 20 intentional statement placeholders
     are confined to the three independent challenge modules. Compilation and
     Comparator verification are pending.
   sorry_count: 0
@@ -89,4 +89,7 @@ alignment:
     - {source: "Formula for arbitrary tilings under extraction", lean: "IsohedralPolycube.sentence_correct_of_extraction", module: "Solution", status: "conditional draft"}
     - {source: "Polynomial-time recognition under three hypotheses", lean: "IsohedralPolycube.polynomialRecognition_of_extraction", module: "Solution", status: "conditional draft"}
     - {source: "Minimum translation distance in arbitrary packings", lean: "IsohedralPolycube.tiling_translation_minimum", module: "Solution", status: "uncompiled draft"}
+    - {source: "Quartic atom counts of the generated formula", lean: "IsohedralPolycube.Search.sentence_atom_bounds", module: "Solution", status: "uncompiled draft"}
+    - {source: "Exact bit length of the voxel encoding", lean: "IsohedralPolycube.voxelsCode_length", module: "Solution", status: "uncompiled draft"}
+    - {source: "Atomic constraints polynomial in the actual input length", lean: "IsohedralPolycube.sentence_atoms_le_input_bits", module: "Solution", status: "uncompiled draft"}
 acknowledgements: "Lean, Mathlib and the Palomar submission template."

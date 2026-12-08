@@ -77,7 +77,7 @@ private theorem matrix_single (a : RM) (k : Axis) :
 
 private def intAction (m : IM) (h : IsUnit m.det) : Z3 ≃+ Z3 where
   toFun := m.mulVec
-  invFun := m⁻¹.mulVec
+  invFun := (m⁻¹).mulVec
   left_inv x := by rw [Matrix.mulVec_mulVec, Matrix.nonsing_inv_mul m h, Matrix.one_mulVec]
   right_inv x := by rw [Matrix.mulVec_mulVec, Matrix.mul_nonsing_inv m h, Matrix.one_mulVec]
   map_add' := Matrix.mulVec_add m
