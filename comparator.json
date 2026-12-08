@@ -1,0 +1,22 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "IsohedralPolycube.Frame.indexedChecks_iff_cover_pack",
+    "IsohedralPolycube.Frame.indexedChecks_isohedral",
+    "IsohedralPolycube.Search.rigid_disjoint_openVoxels_iff",
+    "IsohedralPolycube.Polycube.shape_norm_le",
+    "IsohedralPolycube.Frame.bounds_of_frobenius",
+    "IsohedralPolycube.tiling_translation_minimum",
+    "IsohedralPolycube.isohedral_proper_cocompact_action",
+    "IsohedralPolycube.Frame.det_eq_of_cover_pack",
+    "IsohedralPolycube.periodic_frame_of_translation_cosets"
+  ],
+  "definition_names": [],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}
