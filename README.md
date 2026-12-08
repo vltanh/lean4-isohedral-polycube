@@ -15,6 +15,13 @@ The manuscript gives a polynomial-time algorithm for explicit voxel lists, and t
 formalization proves its correctness and running-time bound in the binary tape model.
 [Manuscript](docs/paper/main.pdf) · [LaTeX source and build instructions](docs/paper/README.md)
 
+![A blue skew tetracube, a blue and orange pair filling a cube, and a patch of the repeated tiling.](docs/figures/polycube-tiling.png)
+
+*A half-turn about the vertical axis swaps the blue and orange copies in a
+$2\times2\times2$ cell. Translating the cell by vectors in $2\mathbb{Z}^3$ fills
+space. The half-turn preserves the tiling, so together with the translations it
+can carry any tile to any other.*
+
 ## Definitions
 
 A `Polycube` is a nonempty finite set of integer voxel centres connected through shared
@@ -104,6 +111,7 @@ lake env lake comparator --config=Palomar/comparator.json
 ```text
 IsohedralPolycube/  Tiling geometry, real algebra, and binary tape programs
 Palomar/            Challenge, Solution, Comparator configuration, and metadata
+docs/figures/       Tiling illustration and its generator
 docs/paper/         Manuscript PDF and LaTeX source
 scripts/            Axiom audit, definition synchronization, and replay scripts
 ```
