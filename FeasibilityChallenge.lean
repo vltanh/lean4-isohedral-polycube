@@ -89,14 +89,14 @@ def sgn (x : ℝ) : ℚ := if x<0 then -1 else if x=0 then 0 else 1
 
 abbrev QueryTerms := List (ℚ × Polynomial ℝ)
 
-private def constant (q : ℚ) : QueryTerms := [(q,1)]
+def constant (q : ℚ) : QueryTerms := [(q,1)]
 
-private def scale (q : ℚ) (a : QueryTerms) : QueryTerms := a.map fun c => (q*c.1,c.2)
+def scale (q : ℚ) (a : QueryTerms) : QueryTerms := a.map fun c => (q*c.1,c.2)
 
-private def product (a b : QueryTerms) : QueryTerms :=
+def product (a b : QueryTerms) : QueryTerms :=
   a.flatMap fun c => b.map fun d => (c.1*d.1,c.2*d.2)
 
-private def complement (a : QueryTerms) := constant 1 ++ scale (-1) a
+def complement (a : QueryTerms) := constant 1 ++ scale (-1) a
 
 def zeroIndicator (p : Polynomial ℝ) : QueryTerms := [(1,1),(-1,p*p)]
 
@@ -203,4 +203,38 @@ theorem integerMatrix_correct (f : Formula) (hf : f.depth=0) (v : Fin k → ℝ)
     (integerMatrix k f).Holds v ↔ f.TrueAt (pad v) := by
   sorry
 
+
+
+namespace Parametric
+
+abbrev Env := ℕ → ℝ
+
+theorem eliminate_coordinate (i : ℕ) (f : Formula) (hf : f.depth=0) :
+    ∃ g : Formula, g.depth=0 ∧ ∀ v : Env,
+      g.TrueAt v ↔ ∃ x : ℝ, f.TrueAt (Function.update v i x) := by
+  sorry
+
+theorem quantifier_elimination (f : Formula) :
+    ∃ g : Formula, g.depth=0 ∧ ∀ v : ℕ → ℝ, g.TrueAt v ↔ f.TrueAt v := by
+  sorry
+
+def rationalValue : Term → ℚ
+  | .var _ => 0
+  | .const c => c
+  | .add a b => rationalValue a+rationalValue b
+  | .mul a b => rationalValue a*rationalValue b
+
+def rationalTest : Formula → Bool
+  | .bot | .ex _ _ => false
+  | .eq a b => decide (rationalValue a=rationalValue b)
+  | .le a b => decide (rationalValue a≤rationalValue b)
+  | .neg a => !rationalTest a
+  | .conj a b => rationalTest a && rationalTest b
+  | .disj a b => rationalTest a || rationalTest b
+
+theorem rationalTest_correct (g : Formula) (h : g.depth=0) :
+    rationalTest g=true ↔ g.TrueAt (fun _ => 0) := by
+  sorry
+
+end Parametric
 end IsohedralPolycube.Search.Projection

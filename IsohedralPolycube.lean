@@ -13,4 +13,8 @@ public import IsohedralPolycube.FrameFeasibility
 public import IsohedralPolycube.SturmQuery
 public import IsohedralPolycube.IntegerFeasibility
 public import IsohedralPolycube.SymbolicCompiler
-public import IsohedralPolycube.MarkedCopies
+public import IsohedralPolycube.TemplateSyntax
+public import IsohedralPolycube.PhysicalSentence
+
+public import IsohedralPolycube.QuantifierElimination
+public import IsohedralPolycube.RankProjection

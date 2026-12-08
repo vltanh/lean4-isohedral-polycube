@@ -8,7 +8,10 @@
     "IsohedralPolycube.Search.Projection.expansion_mass_bound",
     "IsohedralPolycube.Search.Projection.expansion_degree_bound",
     "IsohedralPolycube.Search.Projection.expansion_encoding_bounds",
-    "IsohedralPolycube.Search.Projection.integerMatrix_correct"
+    "IsohedralPolycube.Search.Projection.integerMatrix_correct",
+    "IsohedralPolycube.Search.Projection.Parametric.eliminate_coordinate",
+    "IsohedralPolycube.Search.Projection.Parametric.quantifier_elimination",
+    "IsohedralPolycube.Search.Projection.Parametric.rationalTest_correct"
   ],
   "definition_names": [],
   "permitted_axioms": [

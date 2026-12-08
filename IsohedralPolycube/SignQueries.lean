@@ -22,11 +22,11 @@ abbrev QueryTerms := List (ℚ × Polynomial ℝ)
 def queryValue (x : ℝ) (w : QueryTerms) : ℚ :=
   (w.map fun c => c.1 * sgn (c.2.eval x)).sum
 
-private def constant (q : ℚ) : QueryTerms := [(q,1)]
-private def scale (q : ℚ) (a : QueryTerms) : QueryTerms := a.map fun c => (q*c.1,c.2)
-private def product (a b : QueryTerms) : QueryTerms :=
+def constant (q : ℚ) : QueryTerms := [(q,1)]
+def scale (q : ℚ) (a : QueryTerms) : QueryTerms := a.map fun c => (q*c.1,c.2)
+def product (a b : QueryTerms) : QueryTerms :=
   a.flatMap fun c => b.map fun d => (c.1*d.1,c.2*d.2)
-private def complement (a : QueryTerms) := constant 1 ++ scale (-1) a
+def complement (a : QueryTerms) := constant 1 ++ scale (-1) a
 
 private theorem append_value (a b : QueryTerms) (x : ℝ) :
     queryValue x (a++b)=queryValue x a + queryValue x b := by simp [queryValue]
