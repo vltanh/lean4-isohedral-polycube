@@ -123,8 +123,7 @@ private def readAt (t : Token) (r : List Token) : Option Item :=
 private theorem item_mark (l : List Token) (t : Token) (r : List Token) :
     item (marked l t r)=readAt t r := by
   simp only [item,MarkedPrint.selected,readAt,value,marked]
-  rw [show l.map (fun a => (a,false))=strip l from rfl,inactive_pre]
-  rfl
+  rw [show l.map (fun a => (a,false))=strip l from rfl,inactive_pre] <;> rfl
 
 private def scan : List Token → List Item
   | [] => []
@@ -172,8 +171,7 @@ private theorem scan_atom (e : Bool) (a b : Term) (r : List Token) :
     congrArg (fun z => some (Item.test e z)) val]
   simp only [Option.toList_some,List.singleton_append,scan_term]
   change _ :: scan (term b ++ .endAtom :: r)=_
-  rw [scan_term]
-  rfl
+  rw [scan_term] <;> rfl
 
 private theorem scan_form (f : Formula) (hf : f.depth=0) (r : List Token) :
     scan (form f ++ r)=outline f ++ scan r := by
@@ -226,8 +224,7 @@ private theorem flat_filter {A B C} (f : A → Option B) (g : B → List C) (xs 
 private theorem by_rows (u : A → Token) (xs : List A) (g : Item → List Token) :
     (catalog (xs.map u)).flatMap g =
     (rows xs).flatMap (fun w => (item (w.map (lens u))).elim [] g) := by
-  rw [catalog,← rows_natural u,flat_filter,List.flatMap_map]
-  rfl
+  rw [catalog,← rows_natural u,flat_filter,List.flatMap_map] <;> rfl
 
 private theorem forAnchors_out (u : A → Token) (p : Piece (A×Bool)) (xs : List A)
     (g : List Token → List Token)

@@ -88,7 +88,9 @@ theorem mul_value (x y : Word) : value (mul x y)=value x*value y := by
   | cons b x ih =>
     have size : value (b::x)*value y < 2^(x.length+1+y.length) := by
       rw [pow_add]
-      exact Nat.mul_lt_mul_of_lt_of_le (value_bound (b::x)) (Nat.le_of_lt (value_bound y)) (by positivity)
+      calc
+        _ ≤ value (b::x)*2^y.length := Nat.mul_le_mul_left _ (Nat.le_of_lt (value_bound y))
+        _ < _ := Nat.mul_lt_mul_of_pos_right (value_bound (b::x)) (by positivity)
     have sum : value (add (if b then y else zero y.length) (false::mul x y))=value (b::x)*value y := by
       cases b <;> simp [add_value,zero_value,value,digit,ih] <;> ring
     have cap : value (add (if b then y else zero y.length) (false::mul x y))<2^(x.length+1+y.length) := by

@@ -87,7 +87,10 @@ private theorem expand_families {A} (n : ℕ) (xs : List (List A)) :
     | succ k ih => exact ih
   induction xs with
   | nil => exact nil n
-  | cons x xs ih => rw [← List.singleton_append,expand_append,ih,List.flatMap_cons]
+  | cons x xs ih =>
+    calc
+      expand n (x::xs) = expand n [x] ++ expand n xs := expand_append n [x] xs
+      _ = _ := by rw [ih,List.flatMap_cons]
 
 theorem row_base {A} (pre xs : List A) (r : List (A×Bool)) (h : r ∈ rowsFrom pre xs) :
     r.map Prod.fst = pre ++ xs := by

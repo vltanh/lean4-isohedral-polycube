@@ -270,8 +270,7 @@ private theorem digit_run (y : Word) (N : ℕ) (acc bs : Word)
     let acc' := productStep b acc y
     have len : acc'.length=acc.length+1 := by
       change (low b (false::acc) y).length=_
-      rw [low_length,max_eq_left (by simp; omega)]
-      rfl
+      rw [low_length,max_eq_left (by simp; omega)] <;> rfl
     have room' : acc'.length+bs.length≤N := by simp only [len]; simpa [Nat.add_right_comm] using room
     obtain ⟨n,hn,tail⟩ := ih acc' (by omega) room'
     have setup : Exec takeBit (station acc y (b::bs)).store 1

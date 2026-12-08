@@ -45,8 +45,7 @@ private theorem probe_rows [Fintype Q] [Fintype A] (p : SymbolSweep.Program Q A)
   | nil => rfl
   | cons a xs ih =>
     change (probe p q).apply (marked pre a xs) ++ _ = _
-    rw [probe_mark,ih,List.foldl_append]
-    rfl
+    rw [probe_mark,ih,List.foldl_append] <;> rfl
 
 theorem printSweep [Fintype Q] [Fintype A] (p : SymbolSweep.Program Q A) (q : Q) :
     Printable (eval p q) := by

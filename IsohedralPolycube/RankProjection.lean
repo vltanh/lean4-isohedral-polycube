@@ -106,8 +106,7 @@ private theorem atom_spec (s : Site d) (i : ℕ) (v : ℕ → ℝ) (eq : Bool) (
   rw [atomAt,plug_true _ _ _ h.1,h.2,
     recover _ _ _ _ _ 0 s.p (Or.inl ⟨rfl,rfl⟩) hp,
     recover _ _ _ _ _ 1 s.q (Or.inr (Or.inl ⟨rfl,rfl⟩)) hq,
-    recover _ _ _ _ _ 2 t (Or.inr (Or.inr ⟨rfl,rfl⟩)) hr,eval_fiber]
-  rfl
+    recover _ _ _ _ _ 2 t (Or.inr (Or.inr ⟨rfl,rfl⟩)) hr,eval_fiber] <;> rfl
 
 def atSite (s : Site d) (i : ℕ) : Formula → Formula
   | .bot | .ex _ _ => .bot
