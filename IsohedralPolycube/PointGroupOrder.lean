@@ -13,7 +13,7 @@ open Matrix
 private abbrev M3 := Matrix (Fin 3) (Fin 3) ℝ
 
 /-- An orthogonal matrix attains trace three only at the identity. -/
-private theorem orth_trace (A : M3) (h : A.transpose*A = 1) :
+theorem orth_trace (A : M3) (h : A.transpose*A = 1) :
     A.trace ≤ 3 ∧ (A.trace = 3 → A = 1) := by
   have col (j : Fin 3) : (A 0 j)^2 + (A 1 j)^2 + (A 2 j)^2 = 1 := by
     have e := congrArg (fun X : M3 => X j j) h
@@ -52,7 +52,7 @@ private theorem second_trace (A : M3) (orth : A.transpose*A = 1) (det : A.det = 
       Fin.sum_univ_three] <;> ring
   simpa only [adj, Matrix.trace_transpose] using expand
 
-private theorem special_trace_lower (A : M3) (orth : A.transpose*A = 1) (det : A.det = 1) :
+theorem special_trace_lower (A : M3) (orth : A.transpose*A = 1) (det : A.det = 1) :
     -1 ≤ A.trace := by
   have sqorth : (A*A).transpose*(A*A) = 1 := by
     rw [Matrix.transpose_mul]

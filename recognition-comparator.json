@@ -16,7 +16,10 @@
     "IsohedralPolycube.polynomialRecognition_of_lattice_and_writer",
     "IsohedralPolycube.crystallographicLattice_of_finiteHolonomy",
     "IsohedralPolycube.sentence_correct_of_finiteHolonomy",
-    "IsohedralPolycube.polynomialRecognition_of_finiteHolonomy"
+    "IsohedralPolycube.polynomialRecognition_of_finiteHolonomy",
+    "IsohedralPolycube.frameExtraction",
+    "IsohedralPolycube.sentence_iff_isohedral",
+    "IsohedralPolycube.polynomialRecognition_of_writer_and_decision"
   ],
   "definition_names": [],
   "permitted_axioms": [

@@ -1,5 +1,6 @@
 module
 
+public import IsohedralPolycube.Bieberbach
 public import IsohedralPolycube.FiniteHolonomy
 public import IsohedralPolycube.TranslationOrbits
 public import IsohedralPolycube.LatticeCoordinates
@@ -97,5 +98,25 @@ theorem polynomialRecognition_of_finiteHolonomy
     PolynomialIsohedralRecognition :=
   polynomialRecognition_of_lattice_and_writer (crystallographicLattice_of_finiteHolonomy h)
     decision writer
+
+/-- Every isohedral polycube tiling admits a bounded frame for the explicit
+finite search, including tilings with arbitrary real placements. -/
+theorem frameExtraction : FrameExtraction :=
+  frameExtraction_of_lattice (crystallographicLattice_of_finiteHolonomy
+    crystallographic_linear_parts_finite)
+
+/-- On valid voxel lists, truth of the generated sentence is exactly
+existence of an unrestricted isohedral tiling of Euclidean three-space. -/
+theorem sentence_iff_isohedral (P : Polycube) (s : List Z3) (hs : s.Nodup)
+    (hc : s.toFinset = P.cells) :
+    (Search.sentence s).TrueAt (fun _ => 0) ↔ HasIsohedralTiling (shape P.cells) :=
+  sentence_correct_of_extraction frameExtraction P s hs hc
+
+/-- The remaining hypotheses for polynomial time concern only the two
+tape computations. All Euclidean geometry and all search bounds are derived. -/
+theorem polynomialRecognition_of_writer_and_decision (decision : BoundedRealDecision)
+    (writer : PolynomialWriter voxelsCode (fun s => formulaCode (Search.sentence s))) :
+    PolynomialIsohedralRecognition :=
+  polynomialRecognition_of_extraction frameExtraction decision (compilerBound_of_writer writer)
 
 end IsohedralPolycube

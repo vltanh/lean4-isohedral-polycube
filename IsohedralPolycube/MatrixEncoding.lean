@@ -11,12 +11,12 @@ namespace IsohedralPolycube
 open Search
 
 private abbrev RMat := Matrix Axis Axis ℝ
-private def unit (j : Axis) : V := EuclideanSpace.single j (1 : ℝ)
+def unit (j : Axis) : V := EuclideanSpace.single j (1 : ℝ)
 private abbrev stdBasis := (EuclideanSpace.basisFun Axis ℝ).toBasis
 
-private def entries (L : V →ₗ[ℝ] V) : RMat := fun i j => (L (unit j)) i
+def entries (L : V →ₗ[ℝ] V) : RMat := fun i j => (L (unit j)) i
 
-private theorem entries_toMatrix (L : V →ₗ[ℝ] V) :
+theorem entries_toMatrix (L : V →ₗ[ℝ] V) :
     entries L = LinearMap.toMatrix stdBasis stdBasis L := by
   ext i j
   simp only [entries, LinearMap.toMatrix_apply, stdBasis, OrthonormalBasis.coe_toBasis,
@@ -26,7 +26,7 @@ private theorem entries_toMatrix (L : V →ₗ[ℝ] V) :
 private theorem entries_column (L : V →ₗ[ℝ] V) (j : Axis) :
     matrixColumn (entries L) j = L (unit j) := by ext k <;> rfl
 
-private theorem entries_act (L : V →ₗ[ℝ] V) (x : V) :
+theorem entries_act (L : V →ₗ[ℝ] V) (x : V) :
     matPoint (entries L) x = L x := by
   have ex : x = x 0 • unit 0 + (x 1 • unit 1 + x 2 • unit 2) := by
     ext i

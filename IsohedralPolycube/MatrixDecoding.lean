@@ -16,12 +16,12 @@ open Search Matrix
 private abbrev RM := Matrix Axis Axis ℝ
 private abbrev IM := Matrix Axis Axis ℤ
 
-private theorem mat_compose (a b : RM) (x : V) :
+theorem mat_compose (a b : RM) (x : V) :
     matPoint a (matPoint b x) = matPoint (a*b) x := by
   ext i
   simp [matPoint, Matrix.mul_apply, Axis, Fin.sum_univ_succ] <;> ring
 
-private theorem mat_identity (x : V) : matPoint (1 : RM) x = x := by
+theorem mat_identity (x : V) : matPoint (1 : RM) x = x := by
   ext i
   fin_cases i <;> simp [matPoint, Matrix.one_apply]
 
@@ -48,13 +48,13 @@ private def matEquiv (a b : RM) (left : b*a=1) : V ≃ₗ[ℝ] V where
     change _ = r * (matPoint a x) i
     simp [matPoint] <;> ring
 
-private def scalarProd (x y : V) : ℝ := x 0*y 0 + (x 1*y 1 + x 2*y 2)
+def scalarProd (x y : V) : ℝ := x 0*y 0 + (x 1*y 1 + x 2*y 2)
 
-private theorem selfProd (x : V) : scalarProd x x = ‖x‖^2 := by
+theorem selfProd (x : V) : scalarProd x x = ‖x‖^2 := by
   rw [EuclideanSpace.real_norm_sq_eq]
   simp [scalarProd, Axis, Fin.sum_univ_succ, pow_two, add_assoc]
 
-private theorem transposeDot (a : RM) (x y : V) :
+theorem transposeDot (a : RM) (x y : V) :
     scalarProd (matPoint a x) y = scalarProd x (matPoint a.transpose y) := by
   simp [scalarProd, matPoint, Matrix.transpose_apply] <;> ring
 

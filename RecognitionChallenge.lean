@@ -153,6 +153,25 @@ theorem polynomialRecognition_of_finiteHolonomy
     PolynomialIsohedralRecognition := by
   sorry
 
+/-- Every isohedral polycube tiling admits a bounded frame for the explicit
+finite search, including tilings with arbitrary real placements. -/
+theorem frameExtraction : FrameExtraction := by
+  sorry
+
+/-- On valid voxel lists, truth of the generated sentence is exactly
+existence of an unrestricted isohedral tiling of Euclidean three-space. -/
+theorem sentence_iff_isohedral (P : Polycube) (s : List Z3) (hs : s.Nodup)
+    (hc : s.toFinset = P.cells) :
+    (Search.sentence s).TrueAt (fun _ => 0) ↔ HasIsohedralTiling (shape P.cells) := by
+  sorry
+
+/-- The remaining hypotheses for polynomial time concern only the two
+tape computations. All Euclidean geometry and all search bounds are derived. -/
+theorem polynomialRecognition_of_writer_and_decision (decision : BoundedRealDecision)
+    (writer : PolynomialWriter voxelsCode (fun s => formulaCode (Search.sentence s))) :
+    PolynomialIsohedralRecognition := by
+  sorry
+
 end IsohedralPolycube
 
 namespace IsohedralPolycube
@@ -713,6 +732,25 @@ theorem sentence_correct_of_finiteHolonomy (h : BieberbachFiniteHolonomy3)
 bounded real decision, and a polynomial-time writer for the exact sentence. -/
 theorem polynomialRecognition_of_finiteHolonomy
     (h : BieberbachFiniteHolonomy3) (decision : BoundedRealDecision)
+    (writer : PolynomialWriter voxelsCode (fun s => formulaCode (Search.sentence s))) :
+    PolynomialIsohedralRecognition := by
+  sorry
+
+/-- Every isohedral polycube tiling admits a bounded frame for the explicit
+finite search, including tilings with arbitrary real placements. -/
+theorem frameExtraction : FrameExtraction := by
+  sorry
+
+/-- On valid voxel lists, truth of the generated sentence is exactly
+existence of an unrestricted isohedral tiling of Euclidean three-space. -/
+theorem sentence_iff_isohedral (P : Polycube) (s : List Z3) (hs : s.Nodup)
+    (hc : s.toFinset = P.cells) :
+    (Search.sentence s).TrueAt (fun _ => 0) ↔ HasIsohedralTiling (shape P.cells) := by
+  sorry
+
+/-- The remaining hypotheses for polynomial time concern only the two
+tape computations. All Euclidean geometry and all search bounds are derived. -/
+theorem polynomialRecognition_of_writer_and_decision (decision : BoundedRealDecision)
     (writer : PolynomialWriter voxelsCode (fun s => formulaCode (Search.sentence s))) :
     PolynomialIsohedralRecognition := by
   sorry
