@@ -148,29 +148,32 @@ def edge_tiling():
     assert {code(point) for point in tile | other} == set(range(52))
     assert set(product(*bounds(tile))) & set(product(*bounds(other))) == contact
 
-    def camera(point):
-        x, y, z = point
-        return x, -y - 1, z
+    layers = sorted({z for _, _, z in tile | other}, reverse=True)
+    assert layers == [2, 1, 0, -1]
+    surface, ctx = canvas(1010, 800)
+    line(ctx, ((455, 34), (455, 755)))
 
-    surface, ctx = canvas(1210, 457)
-    line(ctx, ((448, 44), (448, 365)))
-    on_page = projection(list(map(camera, tile | other)), (220, 196), 52)
+    # Space out the actual voxel layers while keeping their horizontal positions.
+    bottom = layers[-1]
+    layer_spacing = 5
+    stack = {(x, y, layer_spacing * (z - bottom)): palette
+             for part, palette in ((tile, BLUE), (other, ORANGE)) for x, y, z in part}
+    on_page = projection(stack, (226, 373), 39)
     ctx.set_dash([5, 4])
-    for part, palette in ((tile, BLUE), (other, ORANGE)):
-        limits = bounds(list(map(camera, part)))
-        for axis in range(3):
-            for start in product(*[(r.start,) if i == axis else (r.start, r.stop)
-                                   for i, r in enumerate(limits)]):
-                end = tuple(limits[i].stop if i == axis else p for i, p in enumerate(start))
-                line(ctx, (on_page(start), on_page(end)), palette[0], 2, .8)
+    line(ctx, (on_page((2.5, 2.5, -0.3)), on_page((2.5, 2.5, max(p[2] for p in stack) + 1.5))),
+         MUTED, 1.5, .65)
     ctx.set_dash([])
-    slots = {camera((2, 2, 0)): BLUE, camera((2, 2, 1)): ORANGE}
-    draw_voxels(ctx, slots, on_page)
-    text(ctx, "The shared column", 220, 401, 23, INK, bold=True)
-    text(ctx, "Dashed lines show the bounding boxes", 220, 431, 18, MUTED)
+    draw_voxels(ctx, stack, on_page)
+    for z in layers:
+        high = layer_spacing * (z - bottom) + 1
+        corners = ((2, 2), (3, 2), (3, 3), (2, 3), (2, 2))
+        line(ctx, [on_page((x, y, high)) for x, y in corners], INK, 2.3)
+    text(ctx, "Layers spaced apart", 226, 754, 23, INK, bold=True)
 
-    size, top = 60, 56
-    for z, left in ((0, 481), (1, 850)):
+    captions = ("Blue only", "Amber fills blue’s dent", "Blue fills amber’s dent", "Amber only")
+    size, left = 30, 500
+    for i, (z, caption) in enumerate(zip(layers, captions)):
+        top = 38 + 184 * i
         for x, y in product(range(5), repeat=2):
             point = (x, y, z)
             shade = BLUE[2] if point in tile else ORANGE[2] if point in other else "#F8FAFC"
@@ -180,10 +183,9 @@ def edge_tiling():
         color(ctx, INK)
         ctx.set_line_width(2.4)
         ctx.stroke()
-        centre = left + 5 * size / 2
-        text(ctx, f"Pair at z = {z}", centre, 401, 23, INK, bold=True)
-        text(ctx, ("Only blue fills the marked slot", "Only amber fills the marked slot")[z],
-             centre, 431, 18, MUTED)
+        label = str(z).replace("-", "−")
+        text(ctx, f"z = {label}", 822, top + 70, 25, INK, bold=True)
+        text(ctx, caption, 822, top + 105, 19, MUTED)
 
     surface.write_to_png(str(HERE / "edge-cut-tiling.png"))
 
