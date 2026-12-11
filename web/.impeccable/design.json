@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-11T21:28:39Z",
+  "title": "Polycube Lab",
+  "extensions": {
+    "colorMeta": {
+      "bg": {"role": "neutral", "displayName": "Stage", "tonalRamp": ["#0a0b0d", "#222428", "#3f434a", "#5c6169", "#7e838d", "#a0a5ae", "#c7cbd0", "#edeef0"]},
+      "panel": {"role": "neutral", "displayName": "Panel", "tonalRamp": ["#0a0b0e", "#212429", "#3e434a", "#5b616a", "#7d848e", "#9fa5af", "#c7cbd1", "#edeef0"]},
+      "toolbar": {"role": "neutral", "displayName": "Toolbar", "tonalRamp": ["#090b0e", "#21242a", "#3d434c", "#5a616d", "#7c8490", "#9ea5b1", "#c6cbd2", "#edeef1"]},
+      "field": {"role": "neutral", "displayName": "Field", "tonalRamp": ["#090b0f", "#20242b", "#3c434e", "#59616f", "#7b8492", "#9da5b3", "#c6cbd3", "#edeef1"]},
+      "raised": {"role": "neutral", "displayName": "Pressed segment", "tonalRamp": ["#090b0f", "#1f242c", "#3a434f", "#566171", "#798494", "#9aa6b5", "#c4cbd4", "#eceff2"]},
+      "line": {"role": "neutral", "displayName": "Border", "tonalRamp": ["#090b0f", "#20242b", "#3b434e", "#57616f", "#7a8493", "#9ba5b4", "#c5cbd4", "#edeff1"]},
+      "muted": {"role": "neutral", "displayName": "Muted text", "tonalRamp": ["#090b0f", "#1f242c", "#3b434f", "#576170", "#7a8494", "#9ba5b5", "#c5cbd4", "#edeff1"]},
+      "ink": {"role": "neutral", "displayName": "Text", "tonalRamp": ["#0b0b0c", "#232426", "#404246", "#5e6065", "#818388", "#a2a5a9", "#c9cacd", "#eeeeef"]},
+      "accent": {"role": "primary", "displayName": "Turquoise", "tonalRamp": ["#000f0a", "#022b23", "#054e40", "#04715e", "#109980", "#35bda0", "#9adac8", "#e0f4ee"]},
+      "accent-hover": {"role": "primary", "displayName": "Hover", "tonalRamp": ["#000f0b", "#022b23", "#074e40", "#09715e", "#169880", "#52baa1", "#a3d8c8", "#e3f3ee"]},
+      "on-accent": {"role": "primary", "displayName": "Button ink", "tonalRamp": ["#050d0b", "#172825", "#2e4843", "#476862", "#698b85", "#8cada6", "#bccfcb", "#eaf0ef"]},
+      "error": {"role": "secondary", "displayName": "Pink", "tonalRamp": ["#190405", "#401215", "#6f262a", "#9a3e42", "#c26264", "#e38686", "#f3bab9", "#fce9e9"]},
+      "teal": {"role": "secondary", "displayName": "Teal", "tonalRamp": ["#000f0c", "#002b25", "#014e45", "#0d7063", "#009887", "#2ebda9", "#99dacd", "#e0f3ef"]},
+      "orange": {"role": "secondary", "displayName": "Orange", "tonalRamp": ["#180600", "#3d1700", "#6b2e00", "#97460a", "#ca6116", "#eb864b", "#f8bb9b", "#feeae0"]},
+      "blue": {"role": "secondary", "displayName": "Blue", "tonalRamp": ["#050821", "#151d50", "#2b3889", "#4254ba", "#6279e2", "#859efd", "#b8c8fe", "#e9eefe"]},
+      "violet": {"role": "secondary", "displayName": "Violet", "tonalRamp": ["#11041d", "#311247", "#57257b", "#7a3ea8", "#9e63cf", "#bf88ef", "#dabcf8", "#f3eafd"]},
+      "gold": {"role": "secondary", "displayName": "Gold", "tonalRamp": ["#110a00", "#302100", "#563e01", "#7a5b0b", "#a67b02", "#cd9c29", "#e3c790", "#f6eedd"]}
+    },
+    "typographyMeta": {
+      "display": {"displayName": "Display", "purpose": "Site name"},
+      "headline": {"displayName": "Headline", "purpose": "Editor and dialog headings"},
+      "body": {"displayName": "Body", "purpose": "Result explanation"},
+      "label": {"displayName": "Label", "purpose": "Tool labels"},
+      "action": {"displayName": "Action", "purpose": "Primary actions"},
+      "data": {"displayName": "Data", "purpose": "Coordinates and placements"}
+    },
+    "shadows": [{"name": "Assembly", "value": "radial-gradient(ellipse,#030711b0,#03071100)", "purpose": "The canvas draws a soft shadow beneath the tiling."}],
+    "motion": [{"name": "Button hover", "value": "150ms ease", "purpose": "Fade the label and background."}],
+    "breakpoints": [{"name": "Short desktop height", "value": "810px"}, {"name": "Stage tools", "value": "1100px"}, {"name": "Compact playback", "value": "850px"}, {"name": "Stacked editor", "value": "760px"}, {"name": "Narrow phone", "value": "410px"}, {"name": "Compact toolbar", "value": "360px"}]
+  },
+  "components": [
+    {
+      "name": "Run solver",
+      "kind": "button",
+      "refersTo": "primary",
+      "description": "Start a search.",
+      "html": "<button class=\"ds-run\"><svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"currentColor\"><path d=\"M6 4.7q0-1.7 1.5-.9l12 7.2q1.5 1 0 2l-12 7.2q-1.5.8-1.5-.9Z\"/></svg>Run solver</button>",
+      "css": ".ds-run{display:flex;align-items:center;justify-content:center;gap:9px;border:0;cursor:pointer;transition:color .15s,background-color .15s;font:800 .9375rem/1.2 Manrope,sans-serif;background:var(--accent,#52e1c1);color:#092b26;border-radius:var(--radius,10px);height:46px;padding:0 20px}.ds-run:hover{background:#80efd3}.ds-run:disabled{opacity:.38;cursor:default}.ds-run:focus-visible{outline:2px solid var(--accent,#52e1c1);outline-offset:2px}"
+    },
+    {
+      "name": "Editing tools",
+      "kind": "custom",
+      "refersTo": "segment",
+      "description": "Show the active editing tool.",
+      "html": "<div class=\"ds-edit\" role=\"group\" aria-label=\"Editing tool\"><button aria-pressed=\"true\"><svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14M12 5v14\"/></svg>Add cube</button><button aria-pressed=\"false\"><svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/></svg>Remove</button></div>",
+      "css": ".ds-edit{display:flex;gap:3px;background:#11161e;border:1px solid var(--line,#343d4a);border-radius:var(--radius,10px);padding:4px}.ds-edit button{display:flex;align-items:center;justify-content:center;gap:9px;border:0;cursor:pointer;transition:color .15s,background-color .15s;font:650 .875rem/1.2 Manrope,sans-serif;height:34px;flex:1;white-space:nowrap;gap:7px;padding:0 4px;color:var(--muted,#adb8c9);background:transparent;border-radius:7px}.ds-edit svg{width:17px}.ds-edit button:hover,.ds-edit [aria-pressed=true]{color:var(--ink,#f4f7fc)}.ds-edit [aria-pressed=true]{background:var(--raised,#313b49)}.ds-edit [aria-pressed=true] svg{color:var(--accent,#52e1c1)}.ds-edit button:last-child[aria-pressed=true] svg{color:var(--error,#ff9999)}.ds-edit button:focus-visible{outline:2px solid var(--accent,#52e1c1);outline-offset:2px}"
+    },
+    {
+      "name": "Help",
+      "kind": "nav",
+      "refersTo": "navigation",
+      "description": "Open the guide.",
+      "html": "<nav class=\"ds-nav\"><button><svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14\"/></svg>How it works</button></nav>",
+      "css": ".ds-nav button{display:flex;align-items:center;justify-content:center;gap:9px;border:0;cursor:pointer;transition:color .15s,background-color .15s;font:650 .875rem/1.2 Manrope,sans-serif;border-radius:7px;height:38px;color:#d0d8e4;background:transparent;padding:0}.ds-nav button:hover{color:var(--ink,#f4f7fc)}.ds-nav button:focus-visible{outline:2px solid var(--accent,#52e1c1);outline-offset:2px}"
+    },
+    {
+      "name": "Cube coordinates",
+      "kind": "input",
+      "refersTo": "coordinates",
+      "description": "Edit cube centers.",
+      "html": "<textarea class=\"ds-data\" aria-label=\"Voxel list in JSON\" spellcheck=\"false\">[[0,0,0],[1,0,0]]</textarea>",
+      "css": ".ds-data{font:.875rem/1.5 ui-monospace,monospace;color:var(--ink,#f4f7fc);background:var(--field,#222935);border:1px solid var(--line,#343d4a);border-radius:var(--radius,10px);padding:12px;caret-color:var(--accent,#52e1c1);resize:vertical}.ds-data:focus-visible{outline:2px solid var(--accent,#52e1c1);outline-offset:2px}"
+    },
+    {
+      "name": "Play assembly",
+      "kind": "button",
+      "refersTo": "play",
+      "description": "Reveal tiles in order.",
+      "html": "<button class=\"ds-play\" aria-label=\"Play assembly\"><svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"currentColor\"><path d=\"M6 4.7q0-1.7 1.5-.9l12 7.2q1.5 1 0 2l-12 7.2q-1.5.8-1.5-.9Z\"/></svg></button>",
+      "css": ".ds-play{display:flex;align-items:center;justify-content:center;gap:9px;border:0;cursor:pointer;transition:color .15s,background-color .15s;height:38px;width:38px;border-radius:50%;padding:0;background:var(--accent,#52e1c1);color:var(--bg,#11151c)}.ds-play:hover{background:#8aefd7}.ds-play:focus-visible{outline:2px solid var(--accent,#52e1c1);outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Mathematics exhibit",
+    "overview": "The editor shows the piece on a fading grid. The stage shows how copies fit against a dark field of dots. Controls sit along the edges so visitors can follow a piece through the assembly.",
+    "keyCharacteristics": ["Bright solids with fine seams", "Compact labels and thin panel borders"],
+    "rules": [{"name": "Tile color", "body": "Keep each copy the same hue across its faces. Dim the surrounding copies when a visitor selects a tile.", "section": "colors"}],
+    "dos": ["Do keep manual assembly controls available with reduced motion."],
+    "donts": ["Don't autoplay assembly or scroll smoothly when visitors prefer reduced motion."]
+  }
+}

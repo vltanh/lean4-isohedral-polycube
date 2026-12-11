@@ -22,6 +22,30 @@ $2\times2\times2$ cell. Translating the cell by vectors in $2\mathbb{Z}^3$ fills
 space. The half-turn preserves the tiling, so together with the translations it
 can carry any tile to any other.*
 
+## Explore a tiling
+
+[Polycube Lab](docs/index.html) runs in the browser. Serve the site from the
+repository root and open [the local explorer](http://localhost:8000/).
+
+```sh
+python3 -m http.server 8000 --directory docs
+```
+
+Pick an example or click cube faces to build a prototile. **Run solver** looks
+for a periodic tiling. Use **Repeat unit** to see the placements before
+translation, **Explode** to separate them and **Cutaway** to inspect hidden
+layers. **Solver details** gives the period vectors and downloads the input
+and result in the [C++ solver's JSON format](cpp/README.md#the-tiling-witness).
+
+The browser uses the box, lattice and obstruction tests from the C++ solver.
+An inconclusive result leaves open whether the shape tiles. The C++ executable
+can continue the search over real placements.
+
+GitHub Pages can serve the static site from `/docs`. Run
+`node --test web/test.mjs` with Node.js 24 to check the examples
+and reconstruct the witnesses. The tests compare results with
+`cpp/isohedral-polycube` when the executable is present.
+
 ## Try the C++ solver
 
 ```sh

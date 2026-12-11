@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#15191f">
+  <title>Polycube Lab | Isohedral tilings</title>
+  <meta name="description" content="Build a polycube and explore how congruent copies can fit together to tile space.">
+  <link rel="icon" href="./explorer/logo.svg">
+  <link rel="stylesheet" href="./explorer/style.css">
+  <script type="module" src="./explorer/app.js"></script>
+</head>
+<body>
+  <header>
+    <h1><img src="./explorer/logo.svg" alt="" width="40" height="40">Polycube Lab</h1>
+    <nav aria-label="About the project">
+      <button id="guide"><i data-icon="book"></i>How it works</button>
+      <a href="https://github.com/vltanh/lean4-isohedral-polycube" target="_blank" rel="noopener" aria-label="GitHub repository">
+        <i data-icon="github"></i><span>GitHub</span>
+      </a>
+    </nav>
+  </header>
+  <main>
+    <section class="sidebar" aria-labelledby="prototile">
+      <div class="builder">
+        <div class="row">
+          <h2 id="prototile">Prototile</h2>
+          <div class="row tools">
+            <button id="undo" title="Undo" disabled><i data-icon="undo"></i></button>
+            <button id="redo" title="Redo" disabled><i data-icon="redo"></i></button>
+            <button id="clear" title="Clear cubes"><i data-icon="trash"></i></button>
+          </div>
+        </div>
+        <label class="select preset">
+          <i data-icon="shapes"></i>
+          <select id="preset" aria-label="Example prototile">
+            <option value="skew-tetracube">Skew tetracube</option>
+            <option value="star">Seven-cube star</option>
+            <option value="polycube-with-hole">Ring with a peg</option>
+            <option value="quarter-turn-code">Quarter-turn tile</option>
+            <option value="cube-corner-cut">Corner cut</option>
+            <option value="cube-edge-cut">Edge cut</option>
+            <option value="cube-corner-edge-cut">Corner and edge cut</option>
+            <option value="cube-face-dent">Face dent</option>
+            <option value="clipped-cube">Clipped cube</option>
+            <option value="square-pipe">Square pipe</option>
+            <option value="unit-cavity">Sealed cavity</option>
+            <option value="start">Start with a cube</option>
+            <option value="custom" hidden>Custom shape</option>
+          </select>
+          <i data-icon="down"></i>
+        </label>
+        <div class="editor">
+          <canvas id="piece" tabindex="0" aria-label="Prototile editor. Drag or use arrow keys to rotate. Use Edit coordinates for keyboard editing."></canvas>
+          <button id="start" hidden><i data-icon="plus"></i>Add first cube</button>
+          <span id="count"></span>
+          <button id="coordinates" title="Edit coordinates"><i data-icon="code"></i></button>
+          <button id="resetPiece" title="Reset prototile view"><i data-icon="reset"></i></button>
+        </div>
+        <div class="edits segmented" role="group" aria-label="Editing tool">
+          <button id="add" aria-pressed="true"><i data-icon="plus"></i>Add cube</button>
+          <button id="remove" aria-pressed="false"><i data-icon="minus"></i>Remove</button>
+        </div>
+        <p id="tip">Click a face to add a cube. Drag to rotate.</p>
+        <button id="solve" class="primary"><i data-icon="play"></i><span>Run solver</span></button>
+      </div>
+      <div class="result">
+        <div role="status">
+          <h3><i id="badge" data-icon="info"></i><span id="status">Loading examples</span></h3>
+          <p id="reason"></p>
+        </div>
+        <button id="details" hidden>Solver details<i data-icon="next"></i></button>
+      </div>
+    </section>
+
+    <section class="stage" aria-label="Tiling explorer">
+      <canvas id="scene" tabindex="0" aria-label="Tiling. Drag or use arrow keys to rotate, scroll or use plus and minus to zoom, select a tile to highlight it."></canvas>
+      <button id="empty" class="primary" hidden><i data-icon="plus"></i>Start with a cube</button>
+      <div class="stage-top">
+        <div class="row modes">
+          <div id="mode" class="segmented" role="group" aria-label="View">
+            <button id="tiling" aria-pressed="true"><i data-icon="boxes"></i>Tiling</button>
+            <button id="unit" aria-pressed="false"><i data-icon="cube"></i><span>Repeat unit</span></button>
+          </div>
+          <label class="select repetitions">
+            <select id="repeat" aria-label="Repeat along each period">
+              <option value="2">2 × 2 × 2</option>
+              <option value="3">3 × 3 × 3</option>
+              <option value="4">4 × 4 × 4</option>
+            </select>
+            <i data-icon="down"></i>
+          </label>
+          <span id="preview" hidden>Prototile preview</span>
+        </div>
+        <div class="row actions">
+          <button id="layers" title="Cutaway" aria-pressed="false"><i data-icon="layers"></i></button>
+          <button id="spin" title="Auto-rotate" aria-pressed="false"><i data-icon="orbit"></i></button>
+          <button id="picture" title="Save image"><i data-icon="camera"></i></button>
+          <button id="expand" title="Expand view" aria-pressed="false"><i data-icon="expand"></i></button>
+        </div>
+      </div>
+      <button id="selection" hidden><span></span><i data-icon="close"></i></button>
+      <label id="cutaway" hidden>Layers<input id="cut" type="range" min="1" value="1"><output id="level" for="cut"></output></label>
+      <div class="zoom">
+        <button id="zoomIn" title="Zoom in"><i data-icon="plus"></i></button>
+        <button id="zoomOut" title="Zoom out"><i data-icon="minus"></i></button>
+        <button id="fit" title="Reset view"><i data-icon="fit"></i></button>
+      </div>
+      <svg id="axes" viewBox="-43 -43 86 86" aria-hidden="true">
+        <g id="axis0" color="#fb8b82"><line/><g><circle r="10"/><text> x </text></g></g>
+        <g id="axis1" color="#5ed8ab"><line/><g><circle r="10"/><text> y </text></g></g>
+        <g id="axis2" color="#8aabff"><line/><g><circle r="10"/><text> z </text></g></g>
+        <circle r="3" fill="#cad1dc"/>
+      </svg>
+      <div id="joint" role="group" aria-label="Inspect the interlocking edges" hidden>
+        <button id="whole" aria-pressed="true"><i data-icon="cube"></i>Whole pair</button>
+        <button id="lower" aria-pressed="false"></button>
+        <button id="upper" aria-pressed="false"></button>
+      </div>
+      <div class="playback" id="playback">
+        <button id="play" title="Play assembly"><i data-icon="play"></i></button>
+        <label class="steps">Tiles<input id="steps" type="range" min="1" max="1" value="1">
+          <output for="steps" id="progress"></output>
+        </label>
+        <label class="explode"><i data-icon="explode"></i><span>Explode</span><input id="explode" type="range" min="0" max="100" value="0"></label>
+      </div>
+      <p class="hint" id="hint"><i data-icon="mouse"></i>Drag to rotate <b>·</b> Scroll to zoom <b>·</b> Click a tile to highlight</p>
+      <button id="back" hidden>Edit prototile</button>
+    </section>
+  </main>
+
+  <dialog id="help" aria-labelledby="aboutTitle">
+    <div class="row">
+      <h2 id="aboutTitle">How it works</h2>
+      <button title="Close" data-close><i data-icon="close"></i></button>
+    </div>
+    <p>A <strong>prototile</strong> is the shape you repeat. Join cubes along their faces to make one. A tiling fills all of space without gaps or overlaps.</p>
+    <h3>Build and explore</h3>
+    <p>Choose an example or clear the editor. Select Add cube and tap a face, or select Remove and tap a cube. Drag to see hidden faces. The coordinates button accepts a list of cube centers.</p>
+    <p>Run the solver, then play the assembly or move the Tiles slider. Explode pulls copies apart for inspection. Set it to zero to see the actual fit. Select a piece to follow its shape or use Cutaway to peel off layers.</p>
+    <h3>What makes a tiling isohedral?</h3>
+    <p>Pick any pair of tiles. Some symmetry of the entire tiling takes one to the other. For the skew tetracube, a half-turn swaps the pieces in a small box. Translations repeat that box throughout space.</p>
+    <h3>What the solver checks</h3>
+    <p>The browser looks for box symmetries, lattice translations and pairs related by point reflection. It checks for sealed cavities, narrow tunnels and conflicts at forced corners. An inconclusive search leaves the question open.</p>
+    <p>The Lean theorem proves that a polynomial-time decision algorithm exists even for arbitrary real placements. The interactive search uses the finite grid tests from the C++ solver. It skips real quantifier elimination.</p>
+    <div class="links">
+      <a href="./paper/main.pdf" target="_blank" rel="noopener">Read the paper</a>
+      <a href="https://github.com/vltanh/lean4-isohedral-polycube/blob/main/IsohedralPolycube/PolynomialDecision.lean" target="_blank" rel="noopener">Lean theorem</a>
+    </div>
+  </dialog>
+  <dialog id="data" aria-labelledby="coordsTitle">
+    <div class="row">
+      <h2 id="coordsTitle">Cube coordinates</h2>
+      <button title="Close" data-close><i data-icon="close"></i></button>
+    </div>
+    <p>Enter the center of each cube as an integer triple in [x, y, z] order. The cubes must connect face to face.</p>
+    <textarea spellcheck="false" aria-label="Voxel list in JSON" id="json" rows="10"></textarea>
+    <p id="error" role="alert"></p>
+    <div class="row">
+      <button id="saveInput"><i data-icon="download"></i>Save JSON</button>
+      <button class="primary" id="apply">Apply shape</button>
+    </div>
+  </dialog>
+  <dialog id="witness" aria-labelledby="witnessTitle">
+    <div class="row">
+      <h2 id="witnessTitle">Solver details</h2>
+      <button title="Close" data-close><i data-icon="close"></i></button>
+    </div>
+    <h3 id="method"></h3>
+    <p id="explanation"></p>
+    <div id="positive">
+      <h3>Period vectors</h3>
+      <pre id="periods"></pre>
+      <p id="periodInfo"></p>
+      <h3>Placements</h3>
+      <p>Each row describes a copy in the repeat unit. The matrix acts about the prototile’s center of mass, then the offset shifts the copy.</p>
+      <div id="placements"></div>
+    </div>
+    <div class="row">
+      <button id="saveResult"><i data-icon="download"></i>Save result</button>
+      <button id="saveShape"><i data-icon="download"></i>Save input</button>
+    </div>
+  </dialog>
+</body>
+</html>

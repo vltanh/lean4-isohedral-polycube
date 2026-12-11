@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/index.html"
+        ],
+        "createdAt": "2026-12-11T21:29:37.655Z",
+        "reason": "Design review: The editor canvas fills the frame for rotation and picking. The cube label sits 15px from the left and 13px from the bottom on desktop and mobile. The empty editor centers its action."
+      }
+    ]
+  }
+}
